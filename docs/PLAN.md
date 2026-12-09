@@ -3295,7 +3295,7 @@ entera de la 0095 sobre la 0096; la ventana contra producción con una
 clienta real en 8/8, eligiendo "Desde hoy" sin confirmar (el botón pasa a
 "Renovar desde hoy") y cerrando con Cancelar. tsc y next build.
 
-### 🟡 Dar de baja a un cliente (03/11) — `0097` **escrita, sin correr**
+### ✅ Dar de baja a un cliente (03/11) — `0097` corrida
 
 El estudio pidió "eliminar clientes que no van a venir, para que no se
 mezclen con los demás". Se construyó una **baja**, no un borrado: cada
@@ -3348,6 +3348,48 @@ En pantalla angosta la tabla escondía Horas, Por horas, Mensual y Ajustes,
 y mostraba "Por clases $0" junto a un total que no cerraba. Ahora se ven
 las columnas que alguien cobra, y lo que está en cero para todos queda para
 la pantalla ancha.
+
+### ✅ La promo con horarios y la de un solo medio (09/12) — `0098` corrida
+
+El estudio lanza promos todos los meses para llenar turnos (diciembre: FE
+FLOW a $50.000 "pagando en efectivo", sólo en ciertos horarios), y las
+clientas que las pagaban se cambiaban a otras clases desde la app. La promo
+suma dos condiciones, que se cargan en Configuración → Promociones:
+
+- **Clases.** La membresía cobrada con esa promo sirve sólo para las clases
+  elegidas. La base frena a la clienta en las cinco puertas —reservar,
+  lista de espera, aceptar un lugar, volver a una clase cancelada y tomar
+  un horario fijo— con un trigger aparte que corre después de
+  `reservations_consumo`, para mirar la membresía que paga la clase.
+  Recepción y admin no quedan frenados (excepciones del estudio). La
+  restricción sale del cobro vivo: anularlo la levanta, y no depende de que
+  la promo siga encendida. Una promo con clases exige código.
+- **Medio de pago.** Un cupón escrito con otro medio se rechaza con su
+  texto; una automática de otro medio no se prueba.
+
+Al cobrar con una promo con horarios, si la clienta ya tiene reservas por
+delante o un horario fijo fuera de esas clases, el cobro no pasa y dice
+cuáles (en la renovación, después de crear el período). La pantalla de
+cobro lo anticipa. El portal marca "Fuera de tu promo" en las clases que no
+puede tomar y dice con qué horarios reserva (`mis_promos_con_horario`).
+`fuera_de_las_promos()`, sólo desde el SQL Editor, lista lo que quedó
+afuera —las excepciones del mostrador, o lo de antes de ponerle horarios a
+una promo que ya se cobraba—.
+
+No hace cumplir la combinación "lunes y miércoles o martes y jueves" del
+cartel: se acordó empezar sin eso.
+
+**Verificado**: 34 comprobaciones en el Postgres local
+(`casafe-harness/prueba-0098.sql`) —el código obligatorio, el cupón con
+otro medio, el cobro rechazado sin dejar nada, la clienta frenada en las
+cinco puertas, recepción sin frenar, anular levanta la restricción, la
+promo heredada de la cuota reabierta, la automática de un solo medio, la
+renovación que mira el fijo y ata sólo el período nuevo, perm_diff,
+consumo_control y renovacion_control en cero— más la de humo y las de la
+0095 a la 0097. La migración corre dos veces seguidas. Con la 0098 corrida
+en producción, con la sesión del admin y sin guardar ni cobrar: el
+formulario de la promo (grilla, resumen agrupado por días, código
+obligatorio) y la anticipación del cobro con un cupón. tsc y next build.
 
 ### ⏸️ Etapa 4 — Mostrador *(cuando el estudio opere con el sistema)*
 - [ ] Inventario y venta de productos (POS) con stock. *(La consignación —sin variantes ni inventario físico— es la `0090`.)*

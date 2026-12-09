@@ -364,6 +364,14 @@ export interface Promocion {
   usosPorCliente: number | null
   /** Vacío = todos los planes. */
   planes: string[]
+  /**
+   * Vacío = cualquier clase. Con clases, el plan cobrado con esta promo
+   * sirve sólo para ellas: la clienta no reserva otras desde la app
+   * (0098). Exige código.
+   */
+  clases: string[]
+  /** Vacío = cualquier medio. Con medios (`payment_methods.code`), sólo con ésos (0098). */
+  medios: string[]
   active: boolean
   /** Cargada pero sin regir todavía: no descuenta nada. */
   rige: boolean

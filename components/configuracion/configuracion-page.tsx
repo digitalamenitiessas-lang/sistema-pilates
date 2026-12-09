@@ -35,7 +35,8 @@ import {
   KeyRound,
   CalendarOff,
 } from 'lucide-react'
-import { cn, nombreDelDia } from '@/lib/utils'
+import { cn, nombreDelDia, DIAS } from '@/lib/utils'
+import { textoDeClases } from '@/lib/promos'
 import { useData, useStudio } from '@/lib/data-context'
 import {
   SeccionPlegable,
@@ -2146,7 +2147,7 @@ function CuentasSection({
 // ---------------------------------------------------------------
 
 /** Cómo se lee una promoción de un vistazo, sin abrirla. */
-function comoSeLee(p: Promocion): string {
+function comoSeLee(p: Promocion, nombreDelMedio: (code: string) => string = (c) => c): string {
   const cuanto = p.tipo === 'porcentaje' ? `${p.valor}%` : `$${p.valor.toLocaleString('es-AR')}`
   const cuando =
     p.ventana === 'fechas' && p.desde && p.hasta
@@ -2156,7 +2157,12 @@ function comoSeLee(p: Promocion): string {
           ? `el día ${p.diaDesde} de cada mes`
           : `del ${p.diaDesde} al ${p.diaHasta} de cada mes`
         : 'siempre'
-  return `${cuanto} · ${cuando}`
+  const partes = [cuanto, cuando]
+  if (p.medios.length > 0) partes.push(`sólo con ${p.medios.map((m) => nombreDelMedio(m).toLowerCase()).join(' o ')}`)
+  if (p.clases.length > 0) {
+    partes.push(`${p.clases.length} ${p.clases.length === 1 ? 'clase' : 'clases'}`)
+  }
+  return partes.join(' · ')
 }
 
 function PromocionFormModal({
@@ -2168,7 +2174,7 @@ function PromocionFormModal({
   onClose: () => void
   onSaved: () => void
 }) {
-  const { plans } = useStudio()
+  const { plans, classes, paymentMethods } = useStudio()
   const [nombre, setNombre] = useState(promo?.nombre ?? '')
   const [tipo, setTipo] = useState<'porcentaje' | 'monto'>(promo?.tipo ?? 'porcentaje')
   const [valor, setValor] = useState(String(promo?.valor ?? ''))
@@ -2183,12 +2189,36 @@ function PromocionFormModal({
     promo?.usosPorCliente != null ? String(promo.usosPorCliente) : ''
   )
   const [planes, setPlanes] = useState<string[]>(promo?.planes ?? [])
+  const [clases, setClases] = useState<string[]>(promo?.clases ?? [])
+  const [medios, setMedios] = useState<string[]>(promo?.medios ?? [])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const num = Number(valor)
   const valorValido =
     valor.trim() !== '' && num > 0 && (tipo !== 'porcentaje' || num <= 100)
+  // La base lo exige (0098): una promo con horarios ata el plan de quien
+  // la usa, y eso tiene que ser algo que la clienta eligió, no algo que se
+  // le aplica solo al pagar.
+  const faltaCodigo = clases.length > 0 && !codigo.trim()
+
+  // La grilla, por día y por hora. Sólo las que se repiten: un taller con
+  // fecha no es un horario que se pueda prometer en un cartel mensual.
+  const grilla = DIAS.map((nombreDia, dia) => ({
+    dia,
+    nombreDia,
+    clases: classes
+      .filter((c) => c.kind === 'regular' && c.dayOfWeek === dia)
+      .sort((a, b) => a.time.localeCompare(b.time)),
+  })).filter((d) => d.clases.length > 0)
+  const alternarClase = (id: string) =>
+    setClases((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  const alternarDia = (ids: string[]) =>
+    setClases((prev) =>
+      ids.every((id) => prev.includes(id))
+        ? prev.filter((x) => !ids.includes(x))
+        : [...new Set([...prev, ...ids])]
+    )
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -2209,6 +2239,8 @@ function PromocionFormModal({
       usosMax: usosMax.trim() === '' ? null : Number(usosMax),
       usosPorCliente: usosPorCliente.trim() === '' ? null : Number(usosPorCliente),
       planes,
+      clases,
+      medios,
     }
     try {
       if (promo) await updatePromocion(promo.id, input)
@@ -2367,6 +2399,12 @@ function PromocionFormModal({
               que nadie la pida. Con código hay que escribirlo en el cobro, así
               que sirve para lo que se reparte a algunos clientes y no a todos.
             </p>
+            {faltaCodigo && (
+              <p className="text-[11px] text-aviso-fuerte mt-1.5">
+                Una promo que limita las clases necesita código: quien la usa
+                tiene que elegirla sabiendo que se compromete a esos horarios.
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -2419,6 +2457,93 @@ function PromocionFormModal({
             </div>
           </div>
 
+          <div>
+            <label className={labelClass}>Medio de pago</label>
+            <p className="text-[11px] text-muted-foreground mb-2">
+              Sin tildar ninguno vale con <strong>cualquier</strong> medio. Si
+              tildás efectivo, el código no se acepta con tarjeta ni transferencia.
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+              {paymentMethods
+                .filter((m) => m.active || medios.includes(m.code))
+                .map((m) => (
+                  <label key={m.code} className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={medios.includes(m.code)}
+                      onChange={(e) =>
+                        setMedios((prev) =>
+                          e.target.checked ? [...prev, m.code] : prev.filter((x) => x !== m.code)
+                        )
+                      }
+                    />
+                    <span className="text-xs text-foreground">{m.name}</span>
+                  </label>
+                ))}
+            </div>
+          </div>
+
+          <div>
+            <label className={labelClass}>Clases</label>
+            <p className="text-[11px] text-muted-foreground mb-2">
+              Sin tildar ninguna vale para <strong>todas</strong>. Si elegís
+              algunas, quien paga con esta promo sólo puede reservar esas clases
+              desde la app; recepción sí puede anotarla en otra.
+            </p>
+            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+              {grilla.map((d) => {
+                const ids = d.clases.map((c) => c.id)
+                const todas = ids.every((id) => clases.includes(id))
+                return (
+                  <div key={d.dia}>
+                    <button
+                      type="button"
+                      onClick={() => alternarDia(ids)}
+                      className="text-[11px] font-semibold text-muted-foreground hover:text-foreground mb-1"
+                    >
+                      {d.nombreDia}
+                      <span className="font-normal ml-1.5 opacity-80">
+                        {todas ? '· sacar todas' : '· todas'}
+                      </span>
+                    </button>
+                    <div className="flex flex-wrap gap-1.5">
+                      {d.clases.map((c) => {
+                        const elegida = clases.includes(c.id)
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => alternarClase(c.id)}
+                            aria-pressed={elegida}
+                            aria-label={`${d.nombreDia} ${c.time.slice(0, 5)} · ${c.title}`}
+                            title={c.title}
+                            className={cn(
+                              'px-2 h-7 rounded-lg border text-[11px] tabular-nums transition-colors',
+                              elegida
+                                ? 'bg-primary text-primary-foreground border-primary'
+                                : 'border-border text-foreground hover:bg-muted'
+                            )}
+                          >
+                            {c.time.slice(0, 5)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            {/* Abajo de la grilla y no arriba: arriba, al aparecer con la
+                primera clase elegida, corría los botones y el toque
+                siguiente caía en otro. */}
+            {clases.length > 0 && (
+              <p className="text-[11px] text-foreground mt-2">
+                <span className="font-semibold">Elegidas: </span>
+                {textoDeClases(clases, classes) || 'ninguna de las elegidas está en la grilla.'}
+              </p>
+            )}
+          </div>
+
           {error && <p className="text-xs text-destructive-fuerte">{error}</p>}
         </div>
 
@@ -2432,7 +2557,7 @@ function PromocionFormModal({
           </button>
           <button
             type="submit"
-            disabled={saving || !nombre.trim() || !valorValido}
+            disabled={saving || !nombre.trim() || !valorValido || faltaCodigo}
             className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 disabled:opacity-40 transition-opacity"
           >
             {saving ? 'Guardando…' : promo ? 'Guardar' : 'Crear promoción'}
@@ -2905,6 +3030,8 @@ function FeriadosSection() {
  */
 function PromocionesSection() {
   const { can } = useData()
+  const { paymentMethods } = useStudio()
+  const nombreDelMedio = (code: string) => paymentMethods.find((m) => m.code === code)?.name ?? code
   const puedeEditar = can('promos.administrar')
   const [promos, setPromos] = useState<Promocion[]>([])
   const [showForm, setShowForm] = useState(false)
@@ -3114,7 +3241,7 @@ function PromocionesSection() {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="text-[11px] text-muted-foreground flex-1">{comoSeLee(p)}</span>
+                <span className="text-[11px] text-muted-foreground flex-1">{comoSeLee(p, nombreDelMedio)}</span>
                 {puedeEditar && (
                   <button
                     disabled={busy}

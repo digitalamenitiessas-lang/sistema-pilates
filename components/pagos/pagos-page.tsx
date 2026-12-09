@@ -22,8 +22,9 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { cn, numeroDeWhatsApp } from '@/lib/utils'
+import { fueraDeLaPromo, textoDeClases, valeConMedio } from '@/lib/promos'
 import { useData, useStudio } from '@/lib/data-context'
-import { registerPayment, collectPayment, createMpLink, syncMpPayments, anularCobro, anularCuota, addDays, precioConAjuste, precioConPromo, cobroDeLaBase, reglaDelCobro, settingText, esOferta, ofertaYaResuelta, hoyISO, promocionesPara, cobrarCuota, type PromoAplicable, type ReglaDelCobro, type QuedaAlAnular, type ResultadoDeAnular } from '@/lib/api'
+import { registerPayment, collectPayment, createMpLink, syncMpPayments, anularCobro, anularCuota, addDays, precioConAjuste, precioConPromo, cobroDeLaBase, reglaDelCobro, settingText, esOferta, ofertaYaResuelta, hoyISO, ahoraDelEstudio, promocionesPara, cobrarCuota, type PromoAplicable, type ReglaDelCobro, type QuedaAlAnular, type ResultadoDeAnular } from '@/lib/api'
 import type { Payment, PaymentMethod, Student } from '@/lib/types'
 
 type FilterStatus = 'todos' | 'pagado' | 'pendiente' | 'renovacion' | 'vencido'
@@ -624,7 +625,7 @@ export function RegistrarPagoModal({
 
 export function CobrarModal({ payment, onClose }: { payment: Payment; onClose: () => void }) {
   const { refresh } = useData()
-  const { paymentMethods, settings, memberships } = useStudio()
+  const { paymentMethods, settings, memberships, classes, reservations, turnosFijos } = useStudio()
   /**
    * Una oferta de renovación cuyo período ya existe por otro camino (el
    * mostrador lo asignó con "Renovar"). La base la cobra igual pero no
@@ -671,12 +672,20 @@ export function CobrarModal({ payment, onClose }: { payment: Payment; onClose: (
 
   // La automática es la que se aplica sola, sin que nadie la pida. Si hay
   // más de una gana la que más descuenta, que es lo que hace la base.
-  const automaticas = promos.filter((p) => !p.codigo)
+  //
+  // Una promo de un solo medio (0098) no se prueba con otro: la base la
+  // descarta en la automática y rechaza el cupón.
+  const automaticas = promos.filter((p) => !p.codigo && valeConMedio(p, method))
   const cupones = promos.filter((p) => p.codigo)
-  const cupon = codigo.trim()
+  const cuponEscrito = codigo.trim()
     ? cupones.find((p) => p.codigo === codigo.trim().toUpperCase())
     : undefined
-  const cuponEscritoYNoSirve = codigo.trim().length > 0 && !cupon
+  const cuponEscritoYNoSirve = codigo.trim().length > 0 && !cuponEscrito
+  const cuponConOtroMedio = !!cuponEscrito && !valeConMedio(cuponEscrito, method)
+  const cupon = cuponConOtroMedio ? undefined : cuponEscrito
+  const mediosDelCupon = (cuponEscrito?.medios ?? [])
+    .map((c) => nombreDeMedio(c, paymentMethods).toLowerCase())
+    .join(' o ')
 
   const redondeo = settingText(settings, 'price_rounding', 'cincuenta')
 
@@ -717,6 +726,24 @@ export function CobrarModal({ payment, onClose }: { payment: Payment; onClose: (
   const aCobrar = precio.cobrado
   const diferencia = aCobrar - payment.amount
   const medio = method ? nombreDeMedio(method, paymentMethods).toLowerCase() : ''
+
+  // Una promo con horarios (0098) ata el plan a sus clases, y el cobro no
+  // pasa si ya tiene algo afuera. Se dice antes de cobrar, con lo que la
+  // pantalla tiene: la que decide es la base.
+  const clasesDeLaPromo = !incierto && promoElegida ? promoElegida.clases : []
+  const { fecha: hoyDelEstudio, hora: horaDelEstudio } = ahoraDelEstudio()
+  const fueraDeLaPromoAhora =
+    clasesDeLaPromo.length > 0
+      ? fueraDeLaPromo({
+          clases: clasesDeLaPromo,
+          studentId: payment.studentId,
+          membershipId: payment.membershipId || null,
+          reservas: reservations,
+          turnos: turnosFijos,
+          hoy: hoyDelEstudio,
+          ahora: horaDelEstudio,
+        })
+      : []
 
   const handleSubmit = async () => {
     if (!method) return
@@ -898,6 +925,27 @@ export function CobrarModal({ payment, onClose }: { payment: Payment; onClose: (
                   ))}
               </div>
 
+              {clasesDeLaPromo.length > 0 && (
+                <div
+                  className={cn(
+                    'rounded-xl border px-4 py-3 text-[11px] space-y-1',
+                    fueraDeLaPromoAhora.length > 0
+                      ? 'border-aviso/50 bg-aviso-suave text-aviso-fuerte'
+                      : 'border-info/40 bg-info-suave text-info-fuerte'
+                  )}
+                >
+                  <p className="font-semibold">Con {promoElegida?.nombre}, el plan es sólo para sus horarios.</p>
+                  <p>{textoDeClases(clasesDeLaPromo, classes) || 'Las clases de la promo ya no están en la grilla.'}</p>
+                  <p>Desde la app no va a poder reservar otras clases; desde el mostrador sí se la puede anotar.</p>
+                  {fueraDeLaPromoAhora.length > 0 && (
+                    <p className="font-semibold pt-1">
+                      Antes de cobrar hay que cambiar lo que tiene en otros horarios:{' '}
+                      {fueraDeLaPromoAhora.join('; ')}. Si no, el cobro no pasa.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Cobrar una renovación no es cobrar una deuda: es lo que
                   crea el período. Conviene decirlo acá, que es donde
                   alguien duda de si le está cobrando dos veces el mes. */}
@@ -939,6 +987,12 @@ export function CobrarModal({ payment, onClose }: { payment: Payment; onClose: (
                       vencido, agotado o ser de otro plan.
                     </p>
                   )}
+                  {cuponConOtroMedio && (
+                    <p className="text-[11px] text-aviso-fuerte mt-1.5">
+                      El código {cuponEscrito?.codigo} vale sólo pagando con {mediosDelCupon}.
+                      Elegí ese medio, o borrá el código para cobrar sin la promo.
+                    </p>
+                  )}
                   {cupon?.usosRestantes != null && (
                     <p className="text-[11px] text-muted-foreground mt-1.5">
                       Quedan {cupon.usosRestantes} {cupon.usosRestantes === 1 ? 'uso' : 'usos'}.
@@ -968,7 +1022,7 @@ export function CobrarModal({ payment, onClose }: { payment: Payment; onClose: (
               </button>
               <button
                 onClick={handleSubmit}
-                disabled={!method || saving || cuponEscritoYNoSirve || yaResuelta}
+                disabled={!method || saving || cuponEscritoYNoSirve || cuponConOtroMedio || yaResuelta}
                 className="flex-1 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-60 flex items-center justify-center gap-2"
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin" />}

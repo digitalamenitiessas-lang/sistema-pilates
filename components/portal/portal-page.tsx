@@ -64,8 +64,11 @@ import {
   hoyISO,
   fetchCuentasParaTransferir,
   miFichaEstaDeBaja,
+  misPromosConHorario,
+  type PromoConHorario,
   type CuentaParaTransferir,
 } from '@/lib/api'
+import { textoDeClases } from '@/lib/promos'
 import type { Discipline, Membership, Reservation, Student } from '@/lib/types'
 
 const DAYS_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
@@ -1606,6 +1609,40 @@ export function PortalPage() {
   }, [meId, claveDeMembresias])
 
   /**
+   * Los períodos suyos que una promo ata a ciertas clases (0098), por
+   * membresía. Se pregunta a la base —`mis_promos_con_horario`— y no se
+   * deduce de sus pagos: el portal no tiene las promociones, y no tiene
+   * por qué tenerlas. Se vuelve a preguntar cuando cambian sus períodos o
+   * sus pagos, que es lo que mueve la respuesta: un cobro con la promo la
+   * pone, anularlo la saca.
+   *
+   * Vacío mientras no contesta o si la 0098 no corrió: el portal ofrece
+   * todo, como antes, y la base decide.
+   */
+  const [promosConHorario, setPromosConHorario] = useState<Map<string, PromoConHorario>>(new Map())
+  const claveDePagos = misPagos.map((p) => `${p.id}:${p.status}`).join('|')
+  useEffect(() => {
+    if (!meId) return
+    let vigente = true
+    misPromosConHorario().then((lista) => {
+      if (vigente) setPromosConHorario(new Map(lista.map((x) => [x.membershipId, x])))
+    })
+    return () => {
+      vigente = false
+    }
+  }, [meId, claveDeMembresias, claveDePagos])
+
+  /**
+   * La promo que le deja afuera esa clase ese día, si hay una: la del
+   * período que paga esa fecha, el mismo que mira la base.
+   */
+  const promoQueLaDejaAfuera = (classId: string, fecha: string): string | null => {
+    const m = membresiaParaFecha(fecha)
+    const promo = m ? promosConHorario.get(m.id) : undefined
+    return promo && !promo.clases.includes(classId) ? promo.promocion : null
+  }
+
+  /**
    * Si la base le va a dejar tomar un horario fijo.
    *
    * Que `mi_tope_de_fijos` conteste es lo que dice que la 0082 corrió, y
@@ -2404,6 +2441,28 @@ export function PortalPage() {
             </div>
           )}
 
+          {/* La promo con horarios (0098), dicha antes de que toque una
+              clase y vea que no puede. Con dos períodos atados a promos
+              distintas, cada uno con sus fechas. */}
+          {[...promosConHorario.values()].map((p) => {
+            const periodo = misMembresias.find((m) => m.id === p.membershipId)
+            const texto = textoDeClases(p.clases, classes)
+            return (
+              <div key={p.membershipId} className="bg-info-suave border border-info/30 rounded-2xl px-4 py-3 mb-3">
+                <p className="text-xs font-semibold text-info-fuerte">
+                  Tu plan{promosConHorario.size > 1 && periodo
+                    ? ` del ${pretty(periodo.startDate)} al ${pretty(periodo.endDate)}`
+                    : ''}{' '}
+                  es con la promo {p.promocion}
+                </p>
+                <p className="text-[11px] text-info-fuerte mt-0.5">
+                  {texto ? `Reservás en sus horarios: ${texto}.` : 'Reservás en los horarios de la promo.'}{' '}
+                  Para otra clase, consultá en recepción.
+                </p>
+              </div>
+            )
+          })}
+
           {/* Navegación de semana */}
           <div className="flex items-center justify-between mb-2.5">
             <button
@@ -2527,6 +2586,12 @@ export function PortalPage() {
                           Desde el {pretty(proximoInicio)}
                         </span>
                       ) : null
+                    ) : promoQueLaDejaAfuera(c.id, c.date) ? (
+                      // La base se lo rechazaría (0098). Decir por qué es
+                      // lo que evita que lo lea como un error.
+                      <span className="text-[10px] font-semibold text-muted-foreground text-right leading-tight block max-w-[92px]">
+                        Fuera de tu promo
+                      </span>
                     ) : !c.bookable ? (
                       <span className="text-[10px] font-semibold text-muted-foreground text-right leading-tight block max-w-[92px]">
                         Reservás en recepción

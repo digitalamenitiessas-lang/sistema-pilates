@@ -8,7 +8,7 @@
 > **¿Buscás qué falta? Está en la §0, acá abajo.** Es la única lista al día; el
 > resto del documento es el análisis y la historia.
 
-## 0. LO QUE FALTA — la lista viva  ·  al 03/11/2026
+## 0. LO QUE FALTA — la lista viva  ·  al 09/12/2026
 
 > **Esta es la única lista al día.** Las secciones de abajo son el análisis y la
 > historia de cómo se llegó acá, y varias quedaron viejas a propósito: son la
@@ -233,11 +233,17 @@ El **19/10** el front se mudó de Vercel a la VPS (la base sigue en
 Supabase). El **23 y 28/10** entraron `0095` y `0096`, corridas: cambiar de
 plan desde hoy, y renovar antes cuando el período está agotado.
 
-El **03/11** se escribió la `0097`, **que falta correr**: **dar de baja a un
+El **03/11** entró la `0097`, corrida: **dar de baja a un
 cliente**. Es una baja y no un borrado —la ficha conserva su historia y se
 reactiva desde Clientes → De baja—, y en el mismo paso suelta lo que
 ocupaba: reservas por delante, turnos fijos, ofertas de renovación y
 períodos sin empezar; la deuda, sólo si se elige. El detalle, en `PLAN.md`.
+
+El **09/12** entró la `0098`, corrida: **la promo con
+horarios**. Una promo puede limitar las clases —quien la paga sólo reserva
+esas desde la app; recepción sí la anota en otras— y el medio de pago —el
+"sólo en efectivo" de los carteles—. Falta, si el estudio lo pide, hacer
+cumplir la combinación de días ("lunes y miércoles o martes y jueves").
 
 ### Lo que falta construir
 

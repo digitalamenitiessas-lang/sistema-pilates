@@ -2416,6 +2416,10 @@ export interface PromocionInput {
   usosPorCliente?: number | null
   /** Vacío = todos los planes. */
   planes?: string[]
+  /** Vacío = cualquier clase (0098). Con clases, exige código. */
+  clases?: string[]
+  /** Vacío = cualquier medio de pago (0098). */
+  medios?: string[]
 }
 
 function sinPromociones(error: { code?: string } | null): boolean {
@@ -2450,7 +2454,44 @@ function filaDePromo(input: PromocionInput) {
     usos_max: input.usosMax ?? null,
     usos_por_cliente: input.usosPorCliente ?? null,
     planes: input.planes ?? [],
+    clases: input.clases ?? [],
+    medios: input.medios ?? [],
   }
+}
+
+/**
+ * Guarda una promo aunque la 0098 todavía no haya corrido.
+ *
+ * Sin la 0098 no existen `clases` ni `medios`, y PostgREST rechaza la
+ * fila entera por una columna que no conoce (PGRST204). Si la promo no
+ * usa ninguna de las dos, se vuelve a mandar sin ellas y se guarda como
+ * siempre. Si las usa, se dice qué falta: guardarla sin esas condiciones
+ * sería cargar una promo que descuenta sin los límites que el estudio le
+ * puso.
+ */
+async function escribirPromo(
+  input: PromocionInput,
+  escribir: (fila: Record<string, unknown>) => Promise<{ error: { code?: string; message?: string } | null; id?: string }>
+): Promise<string | undefined> {
+  const fila: Record<string, unknown> = filaDePromo(input)
+  let r = await escribir(fila)
+  if (r.error?.code === 'PGRST204' && /clases|medios/.test(r.error.message ?? '')) {
+    if ((input.clases?.length ?? 0) > 0 || (input.medios?.length ?? 0) > 0) {
+      throw new Error('Para limitar la promo a algunas clases o medios de pago falta correr la migración 0098.')
+    }
+    delete fila.clases
+    delete fila.medios
+    r = await escribir(fila)
+  }
+  if (sinPromociones(r.error)) {
+    throw new Error('Para usar promociones falta correr la migración 0079.')
+  }
+  if (r.error?.code === '23505') throw new Error('Ya existe una promoción con ese código.')
+  if (r.error?.code === '23514' && /promociones_clases_con_codigo/.test(r.error.message ?? '')) {
+    throw new Error('Una promo que limita las clases necesita código: la clienta tiene que elegirla.')
+  }
+  if (r.error) throw errorDeLaBase(r.error, 'No se pudo guardar la promoción')
+  return r.id
 }
 
 export async function fetchPromociones(): Promise<Promocion[]> {
@@ -2475,29 +2516,28 @@ export async function fetchPromociones(): Promise<Promocion[]> {
     usosMax: p.usos_max ?? null,
     usosPorCliente: p.usos_por_cliente ?? null,
     planes: p.planes ?? [],
+    // Sin la 0098 las columnas no vienen: vacío es "sin límite", que es
+    // lo que rige mientras tanto.
+    clases: p.clases ?? [],
+    medios: p.medios ?? [],
     active: p.active,
     rige: p.rige,
   }))
 }
 
 export async function createPromocion(input: PromocionInput): Promise<string> {
-  const { data, error } = await supabase
-    .from('promociones')
-    .insert(filaDePromo(input))
-    .select('id')
-    .single()
-  if (sinPromociones(error)) {
-    throw new Error('Para usar promociones falta correr la migración 0079.')
-  }
-  if (error?.code === '23505') throw new Error('Ya existe una promoción con ese código.')
-  if (error) throw errorDeLaBase(error, 'No se pudo crear la promoción')
-  return data.id as string
+  const id = await escribirPromo(input, async (fila) => {
+    const { data, error } = await supabase.from('promociones').insert(fila).select('id').single()
+    return { error, id: data?.id as string | undefined }
+  })
+  return id as string
 }
 
 export async function updatePromocion(id: string, input: PromocionInput): Promise<void> {
-  const { error } = await supabase.from('promociones').update(filaDePromo(input)).eq('id', id)
-  if (error?.code === '23505') throw new Error('Ya existe una promoción con ese código.')
-  if (error) throw errorDeLaBase(error, 'No se pudo guardar la promoción')
+  await escribirPromo(input, async (fila) => {
+    const { error } = await supabase.from('promociones').update(fila).eq('id', id)
+    return { error }
+  })
 }
 
 /** Encenderla es lo que la hace descontar. Nace apagada a propósito. */
@@ -2522,6 +2562,10 @@ export interface PromoAplicable {
   valor: number
   codigo: string | null
   usosRestantes: number | null
+  /** Vacío = cualquier medio (0098). */
+  medios: string[]
+  /** Vacío = cualquier clase. Con clases, ata el plan a ellas (0098). */
+  clases: string[]
 }
 
 /** Qué promociones le sirven HOY a esa cuota. La misma que valida la base. */
@@ -2538,7 +2582,39 @@ export async function promocionesPara(paymentId: string): Promise<PromoAplicable
     valor: Number(p.valor),
     codigo: (p.codigo as string) ?? null,
     usosRestantes: p.usos_restantes === null ? null : Number(p.usos_restantes),
+    // Sin la 0098 la función no las devuelve.
+    medios: (p.medios as string[] | null) ?? [],
+    clases: (p.clases as string[] | null) ?? [],
   }))
+}
+
+/** El período de la clienta que una promo ata a ciertas clases (0098). */
+export interface PromoConHorario {
+  membershipId: string
+  promocion: string
+  clases: string[]
+}
+
+/**
+ * Para el portal: qué períodos suyos quedaron atados a los horarios de
+ * una promo, y a cuáles (`mis_promos_con_horario`, 0098). Así no le
+ * ofrece reservar lo que la base le va a rechazar.
+ *
+ * Sin la 0098 —o si la base no contesta— devuelve una lista vacía: el
+ * portal ofrece todo, como antes, y la base decide.
+ */
+export async function misPromosConHorario(): Promise<PromoConHorario[]> {
+  try {
+    const { data, error } = await supabase.rpc('mis_promos_con_horario')
+    if (error) return []
+    return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+      membershipId: r.membership_id as string,
+      promocion: r.promocion as string,
+      clases: (r.clases as string[] | null) ?? [],
+    }))
+  } catch {
+    return []
+  }
 }
 
 /**
