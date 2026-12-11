@@ -3377,7 +3377,12 @@ afuera —las excepciones del mostrador, o lo de antes de ponerle horarios a
 una promo que ya se cobraba—.
 
 No hace cumplir la combinación "lunes y miércoles o martes y jueves" del
-cartel: se acordó empezar sin eso.
+cartel: se acordó empezar sin eso. Y no hizo falta: el mismo 09/12 se
+resolvió por configuración, con una promo por par (`DICIEMBRELM`,
+`DICIEMBREMJ`; la vieja `DICIEMBRE` se renombró a la de martes y jueves,
+así que quien ya la había pagado quedó en ese par). Verificado en el cobro
+real de una clienta: con el código de su par pasa; con el del otro, la
+pantalla lista sus reservas y turnos fijos de los otros días.
 
 **Verificado**: 34 comprobaciones en el Postgres local
 (`casafe-harness/prueba-0098.sql`) —el código obligatorio, el cupón con

@@ -242,8 +242,17 @@ períodos sin empezar; la deuda, sólo si se elige. El detalle, en `PLAN.md`.
 El **09/12** entró la `0098`, corrida: **la promo con
 horarios**. Una promo puede limitar las clases —quien la paga sólo reserva
 esas desde la app; recepción sí la anota en otras— y el medio de pago —el
-"sólo en efectivo" de los carteles—. Falta, si el estudio lo pide, hacer
-cumplir la combinación de días ("lunes y miércoles o martes y jueves").
+"sólo en efectivo" de los carteles—. La combinación de días del cartel
+("lunes y miércoles o martes y jueves") se resolvió sin código, el 09/12:
+una promo por cada par —`DICIEMBRELM` y `DICIEMBREMJ`—, y recepción
+escribe la del par que eligió la clienta.
+
+**Pendiente de respuesta (11/12)**: el estudio preguntó si la liquidación
+contempla el **presentismo**. No: no hay regla, y hoy sólo entra como
+ajuste manual con motivo. Se le preguntó la regla —monto fijo o
+porcentaje, y si se pierde por faltas— por si lo quieren configurable.
+Ojo: el sistema no registra las faltas de las profesoras (12.3 sigue
+pendiente), así que "si le corresponde" lo seguiría decidiendo el estudio.
 
 ### Lo que falta construir
 
