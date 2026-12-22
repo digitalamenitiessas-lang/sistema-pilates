@@ -1192,13 +1192,15 @@ function AnularCobroModal({
   const sinOpciones: string | null =
     esRenovacion && !pago.membershipId
       ? 'Este cobro de renovación no llegó a crear ningún período: al anularlo no queda nada pendiente.'
-      : !esRenovacion && pago.origen === 'suelto'
-        ? 'Se cargó como "Otro cobro": no saldó ninguna cuota, así que al anularlo no queda nada pendiente.'
-        : !pago.membershipId
-          ? 'No está colgado de ningún período: al anularlo no queda nada pendiente.'
-          : periodo?.status === 'cancelada'
-            ? 'El período de este cobro está cancelado: al anularlo no queda nada pendiente.'
-            : null
+      : pago.reservaId
+        ? 'Es una clase suelta: al anularlo no queda nada pendiente, y la reserva sigue como está.'
+        : !esRenovacion && pago.origen === 'suelto'
+          ? 'Se cargó como "Otro cobro": no saldó ninguna cuota, así que al anularlo no queda nada pendiente.'
+          : !pago.membershipId
+            ? 'No está colgado de ningún período: al anularlo no queda nada pendiente.'
+            : periodo?.status === 'cancelada'
+              ? 'El período de este cobro está cancelado: al anularlo no queda nada pendiente.'
+              : null
 
   // Una cuota vuelve a deber de entrada: es deshacer el cobro, que es lo
   // que casi siempre se quiere (el medio equivocado, la plata que no

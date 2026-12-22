@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { useData, useStudio } from '@/lib/data-context'
 import { disciplineStyle } from '@/lib/disciplines'
 import { TomarAsistencia, useVentanaDeAsistencia } from '@/components/asistencia/tomar-asistencia'
+import { ClaseSuelta } from '@/components/agenda/clase-suelta'
 import { PanelDelCliente } from '@/components/agenda/panel-del-cliente'
 import { TurnosDeLaClase } from '@/components/agenda/turnos-de-la-clase'
 import {
@@ -575,7 +576,7 @@ function ClassDetailModal({
   // reemplazaba el formulario, así que llenar una clase de seis eran seis
   // aperturas del modal: la fricción número uno del mostrador.
   const [anotadas, setAnotadas] = useState<
-    { nombre: string; espera: boolean; recupero: boolean; excepcion: boolean }[]
+    { nombre: string; espera: boolean; recupero: boolean; excepcion: boolean; suelta?: boolean }[]
   >([])
   // Qué clase perdida repone esta reserva, si repone alguna (0046).
   const [recuperaId, setRecuperaId] = useState('')
@@ -921,6 +922,7 @@ function ClassDetailModal({
                       {a.nombre}
                       {a.espera && <span className="font-normal">· en lista de espera</span>}
                       {a.recupero && <span className="font-normal">· recupera una clase perdida</span>}
+                      {a.suelta && <span className="font-normal">· clase suelta</span>}
                       {a.excepcion && <span className="font-normal">· excepción autorizada</span>}
                     </p>
                   ))}
@@ -971,6 +973,24 @@ function ClassDetailModal({
                   quedan y si debe, y puede renovar, cobrar y mover el
                   vencimiento sin salir de acá. */}
               {clienteElegido && <PanelDelCliente student={clienteElegido} />}
+
+              {/* Quien viene por una clase y no tiene plan (0099). */}
+              <ClaseSuelta
+                classId={cls.id}
+                fecha={cls.date}
+                precioPropio={cls.price}
+                completa={isFull}
+                cliente={clienteElegido}
+                yaAnotados={yaAnotadas}
+                onElegir={elegirCliente}
+                onAnotada={(_, nombre) => {
+                  setAnotadas((prev) => [
+                    ...prev,
+                    { nombre, espera: false, recupero: false, excepcion: false, suelta: true },
+                  ])
+                  elegirCliente('')
+                }}
+              />
 
               {/* El recupero (0046). Solo aparece si tiene alguna clase
                   perdida en este período: para la reserva de todos los días

@@ -571,6 +571,8 @@ export interface Payment {
   promocionId?: string | null
   /** El cobro anulado que esta cuota reemplaza (0083). */
   reabrePagoId?: string | null
+  /** La reserva que paga, si es una clase suelta (0099). */
+  reservaId?: string | null
 }
 
 export interface Profile {

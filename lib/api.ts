@@ -1223,6 +1223,7 @@ export async function fetchStudioData(): Promise<StudioData> {
       precioLista: p.precio_lista == null ? null : Number(p.precio_lista),
       // Los tres, nulos mientras su migración no corra (0079, 0083).
       origen: p.origen ?? null,
+      reservaId: p.reserva_id ?? null,
       promocionId: p.promocion_id ?? null,
       reabrePagoId: p.reabre_pago_id ?? null,
     }
@@ -2716,6 +2717,56 @@ export async function cobrarCuota(
   }
 }
 
+/** Lo que deja `anotar_clase_suelta` (0099). */
+export interface ClaseSuelta {
+  clienteId: string
+  /** El cobro, listo para abrirlo en "Cobrar". */
+  cobroId: string
+  concepto: string
+  precio: number
+  vence: string
+  /** Había cancelado una que ya estaba paga: no hay nada que cobrar. */
+  pagada: boolean
+}
+
+/**
+ * Anotar a alguien sin plan en una clase, y dejarle el cobro pendiente.
+ *
+ * La ficha, la reserva y el cobro salen en una sola transacción de la
+ * base: si la clase está completa, tampoco queda la ficha a medio hacer.
+ * El precio lo pone la base; el que muestra la pantalla es la vista
+ * previa del mismo parámetro.
+ */
+export async function anotarClaseSuelta(input: {
+  classId: string
+  date: string
+  /** Quien ya tiene ficha. Sin esto, se crea una con nombre y teléfono. */
+  studentId?: string
+  nombre?: string
+  telefono?: string
+}): Promise<ClaseSuelta> {
+  const { data, error } = await supabase.rpc('anotar_clase_suelta', {
+    p_class: input.classId,
+    p_date: input.date,
+    p_student: input.studentId ?? null,
+    p_nombre: input.nombre ?? null,
+    p_telefono: input.telefono ?? null,
+  })
+  if (error?.code === 'PGRST202' || error?.code === '42883') {
+    throw new Error('Para cobrar una clase suelta falta correr la migración 0099.')
+  }
+  if (error) throw errorDeLaBase(error, 'No se pudo anotar la clase suelta')
+  const f = (Array.isArray(data) ? data[0] : data) as Record<string, unknown>
+  return {
+    clienteId: String(f.cliente),
+    cobroId: String(f.cobro),
+    concepto: String(f.concepto),
+    precio: Number(f.precio),
+    vence: String(f.vence),
+    pagada: f.pagada === true,
+  }
+}
+
 export interface ResultadoDelAnuncio {
   destinatarios: number
   conMail: number
@@ -3332,6 +3383,17 @@ export function errorDeLaBase(error: { message?: string } | null, sino: string):
  * las deja con `membership_id` nulo, así que el filtro del período las
  * excluye solo.
  */
+/**
+ * ¿Es una clase suelta (0099)?
+ *
+ * Entra por el mismo carril que una excepción autorizada —sin plan y sin
+ * descontar—, y lo que la distingue es el motivo, que lo escribe la base
+ * en `anotar_clase_suelta`. Si cambia allá, cambia acá.
+ */
+export function esClaseSuelta(r: Pick<Reservation, 'overrideReason'>): boolean {
+  return r.overrideReason === 'Clase suelta'
+}
+
 export interface SuerteDeLaClase {
   /** Si esta clase le descontó del plan. */
   conto: boolean
@@ -3356,6 +3418,11 @@ export function suerteDeLaReserva(
       etiqueta: 'Recuperada',
       detalle: 'Es la recuperación de una clase que ya habías perdido, no te contó de nuevo',
     }
+  }
+  if (esClaseSuelta(r)) {
+    return r.status === 'cancelada'
+      ? { conto: false, etiqueta: 'Cancelada', detalle: 'Era una clase suelta, aparte de tu plan' }
+      : { conto: false, etiqueta: 'Clase suelta', detalle: 'Se paga aparte y no se descuenta de ningún plan' }
   }
   if (r.overrideReason) {
     return { conto: false, etiqueta: 'Excepción', detalle: 'Entró por excepción y no se descontó de ningún plan' }
@@ -3405,6 +3472,7 @@ export function formaDeLaReserva(
   r: Reservation
 ): { texto: string; tono: 'info' | 'aviso' | 'neutro' } | null {
   if (r.recoversReservationId) return { texto: 'Recuperada', tono: 'info' }
+  if (esClaseSuelta(r)) return { texto: 'Clase suelta', tono: 'info' }
   if (r.overrideReason) return { texto: 'Excepción autorizada', tono: 'aviso' }
   if (r.status === 'cancelada' && r.cancelKind === 'fuera de plazo')
     return { texto: 'Fuera de plazo · perdió la clase', tono: 'aviso' }

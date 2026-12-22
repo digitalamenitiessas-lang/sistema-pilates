@@ -8,7 +8,7 @@
 > **¿Buscás qué falta? Está en la §0, acá abajo.** Es la única lista al día; el
 > resto del documento es el análisis y la historia.
 
-## 0. LO QUE FALTA — la lista viva  ·  al 09/12/2026
+## 0. LO QUE FALTA — la lista viva  ·  al 22/12/2026
 
 > **Esta es la única lista al día.** Las secciones de abajo son el análisis y la
 > historia de cómo se llegó acá, y varias quedaron viejas a propósito: son la
@@ -246,6 +246,13 @@ esas desde la app; recepción sí la anota en otras— y el medio de pago —el
 ("lunes y miércoles o martes y jueves") se resolvió sin código, el 09/12:
 una promo por cada par —`DICIEMBRELM` y `DICIEMBREMJ`—, y recepción
 escribe la del par que eligió la clienta.
+
+El **22/12** se escribió la `0099`, **falta correrla**: **la clase
+suelta**. Desde la clase en la Agenda se anota y se le cobra a quien viene
+sin plan, con nombre y teléfono y sin portal; hasta que corra, el botón no
+aparece. El precio está en Configuración → Cobros. Falta que el estudio
+confirme lo que cobra por transferencia ($15.800) y con tarjeta ($19.750):
+salen del mismo ajuste por medio de pago que los planes.
 
 **Pendiente de respuesta (11/12)**: el estudio preguntó si la liquidación
 contempla el **presentismo**. No: no hay regla, y hoy sólo entra como

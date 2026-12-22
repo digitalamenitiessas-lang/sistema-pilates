@@ -3396,6 +3396,36 @@ en producción, con la sesión del admin y sin guardar ni cobrar: el
 formulario de la promo (grilla, resumen agrupado por días, código
 obligatorio) y la anticipación del cobro con un cupón. tsc y next build.
 
+### 🟡 La clase suelta (22/12) — `0099` escrita, falta correrla
+
+Pedido del estudio: gente que está unos días en Tucumán y viene a una
+clase, "$15.000 en efectivo". Quien tiene plan, su plan; quien no, anotarla
+y cobrarle, sin portal.
+
+**Qué hace.** En la Agenda, dentro de la clase, "Clase suelta (sin plan)":
+nombre y teléfono —o su ficha, si ya vino—, y "Anotar y cobrar" o "Anotar,
+paga después". `anotar_clase_suelta` deja la ficha, la reserva y el cobro
+pendiente en una sola transacción, y cobrar es el "Cobrar" de siempre. Lo
+que falta cobrar se ve en la misma clase. El precio está en Configuración →
+Cobros: es de lista, y los $15.800 iniciales dan $15.000 en efectivo.
+
+**Por qué no un plan de una clase**, que no llevaba desarrollo: una
+membresía trae la cuota de renovación, los avisos de vencimiento, el "por
+recuperar" del tablero y la publicación en la web. Nada de eso va con quien
+está de paso.
+
+**Cómo entra sin plan.** Por la excepción de la `0046`, con el motivo fijo
+'Clase suelta'; `consumir_clase` no se tocó. A quien le quedan clases en el
+plan la base se lo rechaza. Si cancela a tiempo sin haber pagado, el cobro
+se anula solo; fuera de plazo queda, y lo decide el estudio.
+
+**Verificado**: 31 comprobaciones en el Postgres local
+(`casafe-harness/prueba-0099.sql`), y la Agenda real contra esa base con
+una sonda que ya no está: alguien nuevo cobrado en efectivo, alguien que ya
+vino y paga después, y una socia con clases, a la que no se le ofrece. La
+migración corre dos veces seguidas. **Falta**: correrla en producción y
+verlo ahí.
+
 ### ⏸️ Etapa 4 — Mostrador *(cuando el estudio opere con el sistema)*
 - [ ] Inventario y venta de productos (POS) con stock. *(La consignación —sin variantes ni inventario físico— es la `0090`.)*
 - [ ] Metas de venta con tablero.

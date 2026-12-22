@@ -37,6 +37,7 @@ import {
   setMembershipAutoRenew,
   esOferta,
   hoyISO,
+  esClaseSuelta,
   formaDeLaReserva,
   fetchStudentNotes,
   addStudentNote,
@@ -1349,7 +1350,7 @@ export function FichaAlumno({ student, reservations, payments, onBack }: FichaAl
                               )}
                             >
                               {forma.texto}
-                              {r.overrideReason ? ` · ${r.overrideReason}` : ''}
+                              {r.overrideReason && !esClaseSuelta(r) ? ` · ${r.overrideReason}` : ''}
                             </p>
                           )
                         })()}
