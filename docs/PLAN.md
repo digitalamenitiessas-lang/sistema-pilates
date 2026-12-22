@@ -3396,7 +3396,7 @@ en producción, con la sesión del admin y sin guardar ni cobrar: el
 formulario de la promo (grilla, resumen agrupado por días, código
 obligatorio) y la anticipación del cobro con un cupón. tsc y next build.
 
-### 🟡 La clase suelta (22/12) — `0099` escrita, falta correrla
+### ✅ La clase suelta (22/12) — `0099` corrida
 
 Pedido del estudio: gente que está unos días en Tucumán y viene a una
 clase, "$15.000 en efectivo". Quien tiene plan, su plan; quien no, anotarla
@@ -3423,8 +3423,11 @@ se anula solo; fuera de plazo queda, y lo decide el estudio.
 (`casafe-harness/prueba-0099.sql`), y la Agenda real contra esa base con
 una sonda que ya no está: alguien nuevo cobrado en efectivo, alguien que ya
 vino y paga después, y una socia con clases, a la que no se le ofrece. La
-migración corre dos veces seguidas. **Falta**: correrla en producción y
-verlo ahí.
+migración corre dos veces seguidas. Las pruebas de la 0095 a la 0098 (100
+comprobaciones) dan lo mismo con y sin la 0099. Corrida en producción el
+22/12: la función y `payments.reserva_id` existen, y con la llave pública la
+función contesta `permission denied`. **Falta** verla ahí con una sesión: el
+botón, los $15.000 en efectivo y la primera clase suelta real.
 
 ### ⏸️ Etapa 4 — Mostrador *(cuando el estudio opere con el sistema)*
 - [ ] Inventario y venta de productos (POS) con stock. *(La consignación —sin variantes ni inventario físico— es la `0090`.)*

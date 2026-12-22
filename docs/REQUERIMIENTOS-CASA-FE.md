@@ -247,10 +247,10 @@ esas desde la app; recepción sí la anota en otras— y el medio de pago —el
 una promo por cada par —`DICIEMBRELM` y `DICIEMBREMJ`—, y recepción
 escribe la del par que eligió la clienta.
 
-El **22/12** se escribió la `0099`, **falta correrla**: **la clase
+El **22/12** entró la `0099`, corrida: **la clase
 suelta**. Desde la clase en la Agenda se anota y se le cobra a quien viene
-sin plan, con nombre y teléfono y sin portal; hasta que corra, el botón no
-aparece. El precio está en Configuración → Cobros. Falta que el estudio
+sin plan, con nombre y teléfono y sin portal. Falta mirar en producción la
+primera que carguen. El precio está en Configuración → Cobros. Falta que el estudio
 confirme lo que cobra por transferencia ($15.800) y con tarjeta ($19.750):
 salen del mismo ajuste por medio de pago que los planes.
 
