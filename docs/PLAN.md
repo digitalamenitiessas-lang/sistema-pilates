@@ -3426,8 +3426,10 @@ vino y paga después, y una socia con clases, a la que no se le ofrece. La
 migración corre dos veces seguidas. Las pruebas de la 0095 a la 0098 (100
 comprobaciones) dan lo mismo con y sin la 0099. Corrida en producción el
 22/12: la función y `payments.reserva_id` existen, y con la llave pública la
-función contesta `permission denied`. **Falta** verla ahí con una sesión: el
-botón, los $15.000 en efectivo y la primera clase suelta real.
+función contesta `permission denied`. Con la sesión del admin y sin guardar
+nada: el botón está, da $15.000 en efectivo, $15.800 por transferencia y
+$19.750 con tarjeta, y el precio aparece en Configuración. **Falta** revisar
+la primera clase suelta real.
 
 ### ⏸️ Etapa 4 — Mostrador *(cuando el estudio opere con el sistema)*
 - [ ] Inventario y venta de productos (POS) con stock. *(La consignación —sin variantes ni inventario físico— es la `0090`.)*
