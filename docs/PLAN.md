@@ -3471,7 +3471,7 @@ contra 0,3. Y el sistema real en el navegador contra esa base: una reserva
 vieja que cambia se ve al refrescar, la falla se anuncia, otra persona en la
 misma pestaña no hereda nada, y cancelar una clase se refleja.
 
-### 🟡 El descuento a mano en los productos (28/12) — `0100` **escrita, sin correr**
+### ✅ El descuento a mano en los productos (28/12) — `0100` corrida
 
 Lo pidió el estudio: poder hacer un 20% al vender un producto, "a mano". En
 la hoja de venta hay un campo **Descuento (opcional)** con el porcentaje.
@@ -3492,7 +3492,10 @@ la hoja de venta hay un campo **Descuento (opcional)** con el porcentaje.
 **Verificado** en local: 29 comprobaciones (`casafe-harness/prueba-0100.sql`),
 con ventas hechas antes de la migración; las de la 0095 a la 0099 siguen igual;
 40.000 precios al azar dan lo mismo en la pantalla y en la base. Y el sistema
-real como recepción, antes y después de correrla.
+real como recepción, antes y después de correrla. Corrida en producción el
+mismo día y vista con la sesión del admin en los siete productos, sin vender:
+difusor, spray y velas (30% del estudio) topan en 30% en efectivo; los
+accesorios son 100% del estudio y no tienen tope.
 
 ### ⏸️ Etapa 4 — Mostrador *(cuando el estudio opere con el sistema)*
 - [ ] Inventario y venta de productos (POS) con stock. *(La consignación —sin variantes ni inventario físico— es la `0090`.)*

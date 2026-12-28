@@ -262,9 +262,8 @@ y de Cobros. **Todavía sin paginar**, porque están lejos del tope: membresías
 (en la carga general y en el proceso diario) y los demás reportes.
 
 Y ese mismo día pidieron el **descuento a mano en la venta de productos**: la
-`0100`, **escrita, sin correr**. Se escribe el porcentaje en cada venta y sale
-entero de la parte del estudio; el proveedor cobra lo mismo. Hasta que corra,
-el campo no aparece.
+`0100`, corrida. Se escribe el porcentaje en cada venta y sale entero de la
+parte del estudio; el proveedor cobra lo mismo.
 
 **Pendiente de respuesta (11/12)**: el estudio preguntó si la liquidación
 contempla el **presentismo**. No: no hay regla, y hoy sólo entra como
