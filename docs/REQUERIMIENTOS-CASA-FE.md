@@ -254,12 +254,12 @@ día: reserva y cobro quedaron unidos, $15.000. El precio está en Configuració
 confirme lo que cobra por transferencia ($15.800) y con tarjeta ($19.750):
 salen del mismo ajuste por medio de pago que los planes.
 
-**Falta arreglar (visto el 28/12)**: la lista de reservas llegó a las
-**1000 filas**, que es el tope de Supabase por consulta, y `fetchStudioData`
-no pagina: las más viejas dejaron de llegar, sin error. Hoy y lo que viene
-están completos (se piden de la fecha más nueva a la más vieja), y el cupo y
-el consumo los cuenta la base. Lo que queda corto es el historial, el "asistió"
-de la ficha y el reporte de Asistencias cuando el rango pasa las mil.
+El **28/12** se arregló el **tope de las 1000 filas**: Supabase corta ahí cada
+consulta sin avisar, las reservas habían llegado, y el historial, el "asistió"
+de la ficha y el reporte de Asistencias se quedaban sin las más viejas. Van
+por páginas (`lib/paginado.ts`) reservas, pagos y los reportes de Asistencias
+y de Cobros. **Todavía sin paginar**, porque están lejos del tope: membresías
+(en la carga general y en el proceso diario) y los demás reportes.
 
 **Pendiente de respuesta (11/12)**: el estudio preguntó si la liquidación
 contempla el **presentismo**. No: no hay regla, y hoy sólo entra como

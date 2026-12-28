@@ -8,6 +8,7 @@
 // información financiera recibe cero filas de los reportes de plata. La
 // pantalla distingue eso de "no hubo movimientos".
 import { supabase } from './supabase'
+import { traerTodo } from './paginado'
 import { fetchVentas } from './inventario-api'
 
 export interface Rango {
@@ -46,15 +47,20 @@ export interface FilaCobro {
  * plata como cualquier otra, sin cobrar no entró a la caja ni es deuda.
  */
 export async function reporteCobros(r: Rango): Promise<FilaCobro[]> {
-  const { data, error } = await supabase
-    .from('payments')
-    .select(
-      'paid_date, concept, amount, method, receipt_number, students(name), accounts(name), payment_methods(name)'
-    )
-    .eq('status', 'pagado')
-    .gte('paid_date', r.desde)
-    .lte('paid_date', r.hasta)
-    .order('paid_date', { ascending: false })
+  const { data, error } = await traerTodo((desde, hasta) =>
+    supabase
+      .from('payments')
+      .select(
+        'id, paid_date, concept, amount, method, receipt_number, students(name), accounts(name), payment_methods(name)',
+        { count: 'exact' }
+      )
+      .eq('status', 'pagado')
+      .gte('paid_date', r.desde)
+      .lte('paid_date', r.hasta)
+      .order('paid_date', { ascending: false })
+      .order('id')
+      .range(desde, hasta)
+  )
   if (error) throw error
   return (data ?? []).map((p) => ({
     fecha: p.paid_date,
@@ -413,12 +419,16 @@ export interface FilaAsistencia {
 }
 
 export async function reporteAsistencias(r: Rango): Promise<FilaAsistencia[]> {
-  const { data, error } = await supabase
-    .from('reservations')
-    .select('date, status, students(name), class_sessions(title, teachers(name))')
-    .gte('date', r.desde)
-    .lte('date', r.hasta)
-    .order('date', { ascending: false })
+  const { data, error } = await traerTodo((desde, hasta) =>
+    supabase
+      .from('reservations')
+      .select('id, date, status, students(name), class_sessions(title, teachers(name))', { count: 'exact' })
+      .gte('date', r.desde)
+      .lte('date', r.hasta)
+      .order('date', { ascending: false })
+      .order('id')
+      .range(desde, hasta)
+  )
   if (error) throw error
   return (data ?? []).map((x) => {
     const rel = x.class_sessions

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { traerTodo } from './paginado'
 import type { ReglaDelCobro } from './precios'
 import type {
   Teacher,
@@ -711,8 +712,24 @@ export async function fetchStudioData(): Promise<StudioData> {
       supabase.from('students').select('*').eq('active', true).order('name'),
       supabase.from('memberships').select('*, plans(name)').order('end_date', { ascending: false }),
       supabase.from('class_sessions').select('*, teachers(name)').eq('active', true).order('start_time'),
-      supabase.from('reservations').select('*, students(name), class_sessions(title, discipline, start_time, teachers(name))').order('date', { ascending: false }),
-      supabase.from('payments').select('*, students(name)').order('due_date', { ascending: false }),
+      // Las dos que crecen todos los días van por páginas: la base corta en
+      // 1000 filas sin avisar (ver lib/paginado.ts).
+      traerTodo((desde, hasta) =>
+        supabase
+          .from('reservations')
+          .select('*, students(name), class_sessions(title, discipline, start_time, teachers(name))', { count: 'exact' })
+          .order('date', { ascending: false })
+          .order('id')
+          .range(desde, hasta)
+      ),
+      traerTodo((desde, hasta) =>
+        supabase
+          .from('payments')
+          .select('*, students(name)', { count: 'exact' })
+          .order('due_date', { ascending: false })
+          .order('id')
+          .range(desde, hasta)
+      ),
       supabase.from('monthly_revenue').select('*'),
       // Cuántas hay anotadas en cada clase, contado por la base.
       //

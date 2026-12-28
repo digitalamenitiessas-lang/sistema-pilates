@@ -3431,6 +3431,25 @@ nada: el botón está, da $15.000 en efectivo, $15.800 por transferencia y
 $19.750 con tarjeta, y el precio aparece en Configuración. **Falta** revisar
 la primera clase suelta real.
 
+### ✅ El tope de las 1000 filas (28/12) — sin migración
+
+Reservas decía "Mostrando 1000 registros", justo mil: es el `max-rows` de
+Supabase, que contesta 200 con las primeras mil y no avisa. Como se piden de
+la fecha más nueva a la más vieja, se perdía lo viejo; hoy y lo que viene
+estaban completos, y el cupo y el consumo los cuenta la base.
+
+`traerTodo` (`lib/paginado.ts`) pide la primera página con el total, y el
+resto en paralelo, ordenando también por `id` para que ninguna fila salga dos
+veces o ninguna. Lo usan reservas y pagos en `fetchStudioData`, y los
+reportes de Asistencias y de Cobros. **Una lista nueva que crezca todos los
+días tiene que ir por ahí.**
+
+**Verificado** contra PostgREST local con `db-max-rows = 1000` y la base del
+harness, con el código de antes y el nuevo: de 2.345 reservas traía 1.000 y
+ahora 2.345 sin repetidas; de $118.000 en cobros el reporte sumaba $100.000 y
+ahora $118.000; si falla una página, el reporte corta en vez de dar un número
+corto. tsc y next build.
+
 ### ⏸️ Etapa 4 — Mostrador *(cuando el estudio opere con el sistema)*
 - [ ] Inventario y venta de productos (POS) con stock. *(La consignación —sin variantes ni inventario físico— es la `0090`.)*
 - [ ] Metas de venta con tablero.
