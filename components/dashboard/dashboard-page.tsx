@@ -16,7 +16,7 @@ import {
   ClipboardCheck,
   Wallet,
 } from 'lucide-react'
-import { cn, numeroDeWhatsApp } from '@/lib/utils'
+import { cn, montoCorto, numeroDeWhatsApp } from '@/lib/utils'
 import { useData, useStudio } from '@/lib/data-context'
 import { TomarAsistencia, useVentanaDeAsistencia } from '@/components/asistencia/tomar-asistencia'
 import { fetchResumenPlata, type ResumenPlata } from '@/lib/caja-api'
@@ -173,9 +173,14 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
   const currentMonth = monthlyRevenue[monthlyRevenue.length - 1]
   const prevMonth = monthlyRevenue[monthlyRevenue.length - 2] ?? currentMonth
   const currentMonthRevenue = currentMonth?.amount ?? 0
-  const revenueDiff = prevMonth?.amount
-    ? (((currentMonthRevenue - prevMonth.amount) / prevMonth.amount) * 100).toFixed(1)
-    : '0.0'
+  const variacion = prevMonth?.amount
+    ? ((currentMonthRevenue - prevMonth.amount) / prevMonth.amount) * 100
+    : 0
+  // Con coma, como el resto de los números de la pantalla.
+  const revenueDiff = `${variacion >= 0 ? '+' : ''}${variacion.toLocaleString('es-AR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  })}`
   const maxRevenue = Math.max(1, ...monthlyRevenue.map((m) => m.amount))
 
   // ── Los contadores que pidió el estudio el 15/09, §5 ─────────────────
@@ -251,8 +256,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           <StatCard
             icon={TrendingUp}
             label={sinFinanzas ? 'Ingresos del mes' : `Ingresos ${currentMonth?.month ?? ''}`}
-            value={`$${(currentMonthRevenue / 1000).toFixed(0)}k`}
-            sub={`${Number(revenueDiff) >= 0 ? '+' : ''}${revenueDiff}% vs ${prevMonth?.month ?? 'mes anterior'}`}
+            value={montoCorto(currentMonthRevenue)}
+            sub={`${revenueDiff}% vs ${prevMonth?.month ?? 'mes anterior'}`}
             accent="var(--aviso)"
             sinAcceso={sinFinanzas}
           />
@@ -618,7 +623,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             </div>
             <div className="flex items-center gap-1 text-exito-fuerte text-xs font-semibold bg-exito-suave px-2.5 py-1 rounded-full">
               <ArrowUpRight className="w-3.5 h-3.5" />
-              {Number(revenueDiff) >= 0 ? '+' : ''}{revenueDiff}%
+              {revenueDiff}%
             </div>
           </div>
           <div className="flex items-end gap-2 h-32">

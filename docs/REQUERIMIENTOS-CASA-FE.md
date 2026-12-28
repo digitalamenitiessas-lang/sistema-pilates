@@ -8,7 +8,7 @@
 > **¿Buscás qué falta? Está en la §0, acá abajo.** Es la única lista al día; el
 > resto del documento es el análisis y la historia.
 
-## 0. LO QUE FALTA — la lista viva  ·  al 22/12/2026
+## 0. LO QUE FALTA — la lista viva  ·  al 28/12/2026
 
 > **Esta es la única lista al día.** Las secciones de abajo son el análisis y la
 > historia de cómo se llegó acá, y varias quedaron viejas a propósito: son la
@@ -249,10 +249,17 @@ escribe la del par que eligió la clienta.
 
 El **22/12** entró la `0099`, corrida: **la clase
 suelta**. Desde la clase en la Agenda se anota y se le cobra a quien viene
-sin plan, con nombre y teléfono y sin portal. Falta mirar en producción la
-primera que carguen. El precio está en Configuración → Cobros. Falta que el estudio
+sin plan, con nombre y teléfono y sin portal. La primera se cargó ese mismo
+día: reserva y cobro quedaron unidos, $15.000. El precio está en Configuración → Cobros. Falta que el estudio
 confirme lo que cobra por transferencia ($15.800) y con tarjeta ($19.750):
 salen del mismo ajuste por medio de pago que los planes.
+
+**Falta arreglar (visto el 28/12)**: la lista de reservas llegó a las
+**1000 filas**, que es el tope de Supabase por consulta, y `fetchStudioData`
+no pagina: las más viejas dejaron de llegar, sin error. Hoy y lo que viene
+están completos (se piden de la fecha más nueva a la más vieja), y el cupo y
+el consumo los cuenta la base. Lo que queda corto es el historial, el "asistió"
+de la ficha y el reporte de Asistencias cuando el rango pasa las mil.
 
 **Pendiente de respuesta (11/12)**: el estudio preguntó si la liquidación
 contempla el **presentismo**. No: no hay regla, y hoy sólo entra como

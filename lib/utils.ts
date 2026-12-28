@@ -32,6 +32,27 @@ export function cuantoDura(plan: Pick<Plan, 'durationDays' | 'durationMonths'>):
 }
 
 /**
+ * Un monto grande para una tarjeta: "$2,3M", "$850 mil", "$900".
+ *
+ * Las tarjetas dividían siempre por mil y le pegaban una "k", así que en
+ * cuanto el estudio pasó el millón por mes decían "$2306k", que nadie lee
+ * de corrido. Va sólo donde el número exacto está cerca: con un decimal,
+ * dos meses parecidos se ven iguales, y por eso las listas que comparan
+ * meses usan el monto entero.
+ */
+export function montoCorto(n: number): string {
+  const signo = n < 0 ? '−' : ''
+  const v = Math.abs(n)
+  const miles = Math.round(v / 1000)
+  // Se mira el redondeado: 999.700 es "$1M" y no "$1.000 mil".
+  if (miles >= 1000) {
+    return `${signo}$${(v / 1_000_000).toLocaleString('es-AR', { maximumFractionDigits: 1 })}M`
+  }
+  if (v >= 1000) return `${signo}$${miles} mil`
+  return `${signo}$${Math.round(v)}`
+}
+
+/**
  * Los días de la grilla. El estudio no dicta domingo, así que el índice
  * 0 es lunes y no domingo como en JavaScript — es la misma convención de
  * `class_sessions.day_of_week` desde la 0001, y mezclarlas corre la

@@ -21,7 +21,7 @@ import {
   Ban,
   RefreshCw,
 } from 'lucide-react'
-import { cn, numeroDeWhatsApp } from '@/lib/utils'
+import { cn, montoCorto, numeroDeWhatsApp } from '@/lib/utils'
 import { fueraDeLaPromo, textoDeClases, valeConMedio } from '@/lib/promos'
 import { useData, useStudio } from '@/lib/data-context'
 import { registerPayment, collectPayment, createMpLink, syncMpPayments, anularCobro, anularCuota, addDays, precioConAjuste, precioConPromo, cobroDeLaBase, reglaDelCobro, settingText, esOferta, ofertaYaResuelta, hoyISO, ahoraDelEstudio, promocionesPara, cobrarCuota, type PromoAplicable, type ReglaDelCobro, type QuedaAlAnular, type ResultadoDeAnular } from '@/lib/api'
@@ -1838,12 +1838,12 @@ export function PagosPage() {
     {
       icon: TrendingUp,
       label: `Ingresos ${currentMonth?.month ?? ''}`,
-      value: `$${(currentMonthRevenue / 1000).toFixed(0)}k`,
+      value: montoCorto(currentMonthRevenue),
       // Sale de monthly_revenue, que desde la 0090 suma también las ventas
       // de productos (enteras, con la parte del proveedor). La lista y la
       // distribución por medio de esta pantalla son sólo cobros: el rótulo
       // lo dice para que los números no parezcan no cerrar.
-      sub: 'Cobros y ventas de productos',
+      sub: `$${Math.round(currentMonthRevenue).toLocaleString('es-AR')} · cobros y ventas de productos`,
       color: 'var(--exito)',
     },
     {
@@ -2183,7 +2183,7 @@ export function PagosPage() {
                           isLast ? 'text-primary-fuerte' : 'text-muted-foreground'
                         )}
                       >
-                        ${(m.amount / 1000).toFixed(0)}k
+                        ${Math.round(m.amount).toLocaleString('es-AR')}
                       </span>
                     </div>
                     <div className="h-2 rounded-full bg-muted overflow-hidden">
