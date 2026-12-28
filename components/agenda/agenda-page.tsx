@@ -1228,7 +1228,7 @@ export function AgendaPage() {
       ? weekClasses
       : weekClasses.filter((c) => selectedDisciplines.includes(c.discipline))
 
-  const weekLabel = `Semana del ${shortDate(weekStart)} — ${shortDate(weekEnd)} ${weekStart.slice(0, 4)}`
+  const weekLabel = `Semana del ${shortDate(weekStart)} — ${shortDate(weekEnd)} ${weekEnd.slice(0, 4)}`
 
   return (
     <div className="flex flex-col h-full">

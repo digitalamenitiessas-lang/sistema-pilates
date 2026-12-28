@@ -3450,6 +3450,27 @@ ahora 2.345 sin repetidas; de $118.000 en cobros el reporte sumaba $100.000 y
 ahora $118.000; si falla una página, el reporte corta en vez de dar un número
 corto. tsc y next build.
 
+### ✅ La carga, sin fila (28/12) — sin migración
+
+Matías pidió no traer todas las reservas de una, porque demoraba. Medido en
+producción: 3,7 s hasta tener los datos, y casi 2 eran **siete consultas
+chicas esperándose en fila**, no el peso. Y se pagaba en cada guardado, porque
+todo guardado recarga el estudio.
+
+- **Todas las consultas de `fetchStudioData` salen juntas.** Ninguna usaba lo
+  que traía otra. La que se sume va en una de las dos listas, no con un
+  `await` más abajo.
+- **Las reservas van en dos partes**: los últimos 45 días y lo que viene, con
+  la carga; lo anterior, por atrás (`fetchReservasAnteriores`), sin que nadie
+  lo espere. Mientras no llega —o si falla— `reservasDesde` dice desde qué
+  fecha hay, y Reservas y la ficha lo muestran al lado del total.
+
+**Verificado** en local contra PostgREST: el paquete entero es idéntico al de
+antes para admin, recepción, profesora y alumna; con 250 ms por viaje, 2,4 s
+contra 0,3. Y el sistema real en el navegador contra esa base: una reserva
+vieja que cambia se ve al refrescar, la falla se anuncia, otra persona en la
+misma pestaña no hereda nada, y cancelar una clase se refleja.
+
 ### ⏸️ Etapa 4 — Mostrador *(cuando el estudio opere con el sistema)*
 - [ ] Inventario y venta de productos (POS) con stock. *(La consignación —sin variantes ni inventario físico— es la `0090`.)*
 - [ ] Metas de venta con tablero.

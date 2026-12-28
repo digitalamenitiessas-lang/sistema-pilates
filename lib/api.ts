@@ -697,16 +697,129 @@ export interface StudioData {
    * devuelve cero filas, como todas.
    */
   turnosFijos: FixedSlot[]
+  /**
+   * Desde qué fecha están las reservas, mientras falte traer las de antes
+   * (ver `fetchReservasAnteriores`). Nulo cuando ya están todas. Las
+   * pantallas que cuentan historia lo muestran: un total corto que no se
+   * anuncia es el error del 28/12 otra vez.
+   */
+  reservasDesde: string | null
 }
 
-export async function fetchStudioData(): Promise<StudioData> {
+/**
+ * Cuántos días para atrás viajan con la carga. Cubre el período entero de
+ * cualquier plan mensual, que es lo que miran el mostrador y el portal; lo
+ * anterior llega por su lado, sin que nadie lo espere.
+ */
+const DIAS_DE_RESERVAS = 45
+
+export function corteDeReservas(): string {
+  return addDays(hoyISO(), -DIAS_DE_RESERVAS)
+}
+
+const COLUMNAS_DE_RESERVA =
+  '*, students(name), class_sessions(title, discipline, start_time, teachers(name))'
+
+function aReserva(
+  // Lo que infiere el cliente de Supabase sin tipos generados.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  r: Record<string, any>,
+  nombreDe: (id: string) => string = () => '—'
+): Reservation {
+  const cls = r.class_sessions as {
+    title: string
+    discipline: string
+    start_time: string
+    teachers: { name: string } | null
+  } | null
+  return {
+    id: r.id,
+    studentId: r.student_id,
+    studentName: (r.students as { name: string } | null)?.name ?? nombreDe(r.student_id),
+    classId: r.class_id,
+    className: cls?.title ?? '—',
+    date: r.date,
+    time: cls?.start_time?.slice(0, 5) ?? '',
+    status: r.status,
+    discipline: (cls?.discipline ?? 'Pilates Reformer') as Discipline,
+    teacherName: cls?.teachers?.name ?? '—',
+    // Las tres salen del select('*') de arriba, así que llegan solas
+    // cuando la migración corre y quedan en undefined mientras no.
+    cancelKind: r.cancel_kind ?? null,
+    membershipId: r.membership_id ?? null,
+    recoversReservationId: r.recovers_reservation_id ?? null,
+    overrideReason: r.override_reason ?? null,
+  }
+}
+
+/** Las reservas de antes del corte, enteras. Falla en vez de devolver una parte. */
+export async function fetchReservasAnteriores(corte: string): Promise<Reservation[]> {
+  const { data, error } = await traerTodo((desde, hasta) =>
+    supabase
+      .from('reservations')
+      .select(COLUMNAS_DE_RESERVA, { count: 'exact' })
+      .lt('date', corte)
+      .order('date', { ascending: false })
+      .order('id')
+      .range(desde, hasta)
+  )
+  if (error) throw error
+  return (data ?? []).map((r) => aReserva(r))
+}
+
+/**
+ * Si Mercado Pago está conectado, sin leer el token.
+ *
+ * La tabla la lee solo el admin (0008), y con razón: el token no tiene
+ * por qué viajar al navegador de recepción. Pero una consulta sin
+ * permiso devuelve CERO FILAS, no un error, así que preguntando por la
+ * tabla el sistema concluía "no está configurado" y le escondía a
+ * recepción botones que el servidor le habría aceptado. La función de la
+ * 0032 contesta el sí o el no sin mostrar el dato.
+ */
+async function mercadoPagoConfigurado(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc('mp_configurado')
+    if (!error) return !!data
+    // PGRST202 = falta la 0032. Se cae al camino viejo, que anda para el
+    // admin y deja a recepción como estaba.
+    const { data: mpSetting } = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', 'mp_access_token')
+      .maybeSingle()
+    return !!mpSetting?.value
+  } catch {
+    return false
+  }
+}
+
+/**
+ * El estudio entero, con las reservas de `corte` en adelante.
+ *
+ * TODAS las consultas salen juntas. Hasta el 28/12 la mitad esperaba a la
+ * otra en fila —datos médicos, catálogos, turnos fijos, excepciones,
+ * Mercado Pago, salas—: siete viajes de un cuarto de segundo cada uno, y
+ * otra vez en cada guardado, porque todo guardado recarga. Ninguna usa lo
+ * que trajo otra; si se suma una, va en alguna de las dos listas y no con
+ * un `await` suelto más abajo.
+ */
+export async function fetchStudioData(corte: string): Promise<StudioData> {
   // La ventana de los cupos: la semana en curso, que es lo que muestran la
   // agenda y el tablero.
   const semanaDesde = mondayOf()
   const semanaHasta = addDays(semanaDesde, 6)
 
-  const [teachersRes, plansRes, studentsRes, membershipsRes, classesRes, reservationsRes, paymentsRes, revenueRes, cuposRes, privadoRes] =
-    await Promise.all([
+  // Las excepciones de un rango corto alrededor de hoy: son excepciones, no
+  // hace falta traerse el historial entero.
+  const occDesde = addDays(hoyISO(), -30)
+  const occHasta = addDays(hoyISO(), 60)
+
+  const [
+    [teachersRes, plansRes, studentsRes, membershipsRes, classesRes, reservationsRes, paymentsRes, revenueRes, cuposRes, privadoRes],
+    [privRes, discRes, methodRes, settingsRes, permisosRes, turnosRes, occRes, occFeriadosRes, roomsRes, mpConfigured],
+  ] = await Promise.all([
+    Promise.all([
       supabase.from('teachers').select('*').eq('active', true).order('name'),
       supabase.from('plans').select('*').eq('active', true).order('price'),
       supabase.from('students').select('*').eq('active', true).order('name'),
@@ -717,7 +830,8 @@ export async function fetchStudioData(): Promise<StudioData> {
       traerTodo((desde, hasta) =>
         supabase
           .from('reservations')
-          .select('*, students(name), class_sessions(title, discipline, start_time, teachers(name))', { count: 'exact' })
+          .select(COLUMNAS_DE_RESERVA, { count: 'exact' })
+          .gte('date', corte)
           .order('date', { ascending: false })
           .order('id')
           .range(desde, hasta)
@@ -758,7 +872,42 @@ export async function fetchStudioData(): Promise<StudioData> {
       // los dos campos quedan vacíos: es lo mismo que veía quien no
       // tenía acceso antes, y el formulario sólo se le abre a quien puede.
       supabase.from('teacher_private').select('teacher_id, dni, notas_laborales'),
-    ])
+    ]),
+    Promise.all([
+      // Datos sensibles de la ficha (0008).
+      supabase.from('student_private').select('*'),
+      // Catálogos configurables (0011).
+      supabase.from('disciplines').select('*').eq('active', true).order('sort_order').order('name'),
+      supabase.from('payment_methods').select('*').order('sort_order'),
+      supabase.from('studio_settings').select('*').order('group_key').order('sort_order'),
+      supabase.rpc('mis_permisos'),
+      // Los turnos fijos (0048).
+      supabase
+        .from('turnos_fijos')
+        .select('*')
+        .neq('estado', 'liberado')
+        .order('day_of_week')
+        .order('start_time'),
+      supabase
+        .from('class_occurrences')
+        .select('*, teachers(name)')
+        .gte('date', occDesde)
+        .lte('date', occHasta),
+      // Los feriados se cargan con meses de anticipación (vacaciones de
+      // enero en octubre): sin esto, más allá de los 60 días la Agenda y el
+      // portal ofrecerían reservar una clase que la base después rechaza.
+      // Sólo las del feriado, que son pocas; sin la 0093 la columna no
+      // existe, la consulta falla y no se suma nada.
+      supabase
+        .from('class_occurrences')
+        .select('*, teachers(name)')
+        .gt('date', occHasta)
+        .not('feriado_id', 'is', null),
+      // Salas (0004).
+      supabase.from('rooms').select('id, name').eq('active', true).order('name'),
+      mercadoPagoConfigurado(),
+    ]),
+  ])
 
   // Antes acá había un throw con el primer error, y eso convertía el
   // problema de UNA tabla en la pantalla de error total. Ahora cada
@@ -793,7 +942,6 @@ export async function fetchStudioData(): Promise<StudioData> {
       medicacion?: string
     }
   >()
-  const privRes = await supabase.from('student_private').select('*')
   for (const p of privRes.data ?? []) {
     privateMap.set(p.student_id, {
       medicalNotes: p.medical_notes || undefined,
@@ -818,25 +966,13 @@ export async function fetchStudioData(): Promise<StudioData> {
   let occurrences: ClassOccurrence[] = []
   let turnosFijos: FixedSlot[] = []
   try {
-    const [discRes, methodRes, settingsRes, permisosRes] = await Promise.all([
-      supabase.from('disciplines').select('*').eq('active', true).order('sort_order').order('name'),
-      supabase.from('payment_methods').select('*').order('sort_order'),
-      supabase.from('studio_settings').select('*').order('group_key').order('sort_order'),
-      supabase.rpc('mis_permisos'),
-    ])
     permisos = (permisosRes.data as string[] | null) ?? []
 
-    // Los turnos fijos van en su propia consulta y en su propio try: la
-    // vista no existe hasta que la 0048 corra, y el sistema entero tiene
-    // que seguir andando igual hasta entonces.
+    // Los turnos fijos van en su propio try: la vista no existe hasta que
+    // la 0048 corra, y el sistema entero tiene que seguir andando igual
+    // hasta entonces.
     try {
-      const { data } = await supabase
-        .from('turnos_fijos')
-        .select('*')
-        .neq('estado', 'liberado')
-        .order('day_of_week')
-        .order('start_time')
-      turnosFijos = (data ?? []).map((t) => ({
+      turnosFijos = (turnosRes.data ?? []).map((t) => ({
         id: t.id,
         studentId: t.student_id,
         studentName: t.student_name ?? '—',
@@ -857,31 +993,7 @@ export async function fetchStudioData(): Promise<StudioData> {
       // sin la 0048: el sistema anda igual, sin turnos fijos
     }
 
-    // Solo las de un rango corto alrededor de hoy: son excepciones, no
-    // hace falta traerse el historial entero.
-    const desde = addDays(hoyISO(), -30)
-    const hasta = addDays(hoyISO(), 60)
-    const occRes = await supabase
-      .from('class_occurrences')
-      .select('*, teachers(name)')
-      .gte('date', desde)
-      .lte('date', hasta)
-    // Los feriados se cargan con meses de anticipación (vacaciones de
-    // enero en octubre): sin esto, más allá de los 60 días la Agenda y el
-    // portal ofrecerían reservar una clase que la base después rechaza.
-    // Sólo las del feriado, que son pocas; sin la 0093 la columna no
-    // existe, la consulta falla y no se suma nada.
-    let occFeriados: NonNullable<typeof occRes.data> = []
-    try {
-      const r = await supabase
-        .from('class_occurrences')
-        .select('*, teachers(name)')
-        .gt('date', hasta)
-        .not('feriado_id', 'is', null)
-      if (!r.error) occFeriados = r.data ?? []
-    } catch {
-      // sin la 0093: no hay feriados que traer
-    }
+    const occFeriados = occFeriadosRes.error ? [] : occFeriadosRes.data ?? []
     occurrences = [...(occRes.data ?? []), ...occFeriados].map((o) => ({
       id: o.id,
       classId: o.class_id,
@@ -1123,32 +1235,9 @@ export async function fetchStudioData(): Promise<StudioData> {
 
   const studentName = (id: string) => students.find((s) => s.id === id)?.name ?? '—'
 
-  const reservations: Reservation[] = (reservationsRes.data ?? []).map((r) => {
-    const cls = r.class_sessions as {
-      title: string
-      discipline: string
-      start_time: string
-      teachers: { name: string } | null
-    } | null
-    return {
-      id: r.id,
-      studentId: r.student_id,
-      studentName: (r.students as { name: string } | null)?.name ?? studentName(r.student_id),
-      classId: r.class_id,
-      className: cls?.title ?? '—',
-      date: r.date,
-      time: cls?.start_time?.slice(0, 5) ?? '',
-      status: r.status,
-      discipline: (cls?.discipline ?? 'Pilates Reformer') as Discipline,
-      teacherName: cls?.teachers?.name ?? '—',
-      // Las tres salen del select('*') de arriba, así que llegan solas
-      // cuando la migración corre y quedan en undefined mientras no.
-      cancelKind: r.cancel_kind ?? null,
-      membershipId: r.membership_id ?? null,
-      recoversReservationId: r.recovers_reservation_id ?? null,
-      overrideReason: r.override_reason ?? null,
-    }
-  })
+  const reservations: Reservation[] = (reservationsRes.data ?? []).map((r) =>
+    aReserva(r, studentName)
+  )
 
   // Cupos de la semana actual por clase (confirmadas + asistencias)
   const weekStart = semanaDesde
@@ -1246,45 +1335,8 @@ export async function fetchStudioData(): Promise<StudioData> {
     }
   })
 
-  // Si Mercado Pago está conectado, sin leer el token.
-  //
-  // La tabla la lee solo el admin (0008), y con razón: el token no tiene
-  // por qué viajar al navegador de recepción. Pero una consulta sin
-  // permiso devuelve CERO FILAS, no un error, así que preguntando por la
-  // tabla el sistema concluía "no está configurado" y le escondía a
-  // recepción botones que el servidor le habría aceptado. La función de la
-  // 0032 contesta el sí o el no sin mostrar el dato.
-  let mpConfigured = false
-  try {
-    const { data, error } = await supabase.rpc('mp_configurado')
-    if (error) {
-      // PGRST202 = falta la 0032. Se cae al camino viejo, que anda para el
-      // admin y deja a recepción como estaba.
-      const { data: mpSetting } = await supabase
-        .from('app_settings')
-        .select('value')
-        .eq('key', 'mp_access_token')
-        .maybeSingle()
-      mpConfigured = !!mpSetting?.value
-    } else {
-      mpConfigured = !!data
-    }
-  } catch {
-    mpConfigured = false
-  }
-
-  // Catálogo de salas (vacío si aún no corrió la migración 0004)
-  let rooms: Room[] = []
-  try {
-    const { data: roomRows } = await supabase
-      .from('rooms')
-      .select('id, name')
-      .eq('active', true)
-      .order('name')
-    rooms = (roomRows ?? []).map((r) => ({ id: r.id, name: r.name }))
-  } catch {
-    rooms = []
-  }
+  // Vacío si aún no corrió la migración 0004.
+  const rooms: Room[] = (roomsRes.data ?? []).map((r) => ({ id: r.id, name: r.name }))
 
   const monthlyRevenue: MonthlyRevenue[] = (revenueRes.data ?? [])
     .slice(-6)
@@ -1299,6 +1351,7 @@ export async function fetchStudioData(): Promise<StudioData> {
     teachers, plans, students, memberships, classes, reservations, payments,
     monthlyRevenue, alerts, rooms, occurrences, disciplines, paymentMethods, permisos, denied, settings, settingsMeta, turnosFijos,
     mpConfigured,
+    reservasDesde: corte,
   }
 }
 

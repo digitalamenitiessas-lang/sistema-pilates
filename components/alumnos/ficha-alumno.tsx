@@ -939,6 +939,8 @@ export function FichaAlumno({ student, reservations, payments, onBack }: FichaAl
   // decía "7 clases rest." (14/10).
   const classesLeft = ms && ms.status !== 'cancelada' ? ms.classesTotal - ms.classesUsed : 0
   const attended = reservations.filter((r) => r.status === 'asistió').length
+  // Mientras no lleguen las reservas viejas, el total es desde esa fecha.
+  const reservasDesde = data?.reservasDesde ?? null
   /**
    * "¿Cuándo vuelve?" — una de las seis preguntas que el estudio pidió
    * que la ficha conteste de un vistazo (§3 del 15/09).
@@ -1027,7 +1029,9 @@ export function FichaAlumno({ student, reservations, payments, onBack }: FichaAl
           <div className="grid grid-cols-3 gap-3 mt-5">
             <div className="bg-muted rounded-xl p-3 text-center">
               <p className="text-2xl font-bold text-foreground">{attended}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">Asistencias</p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                {reservasDesde ? `Asistencias desde el ${fecha(reservasDesde)}` : 'Asistencias'}
+              </p>
             </div>
             <div className="bg-muted rounded-xl p-3 text-center">
               <p className="text-2xl font-bold text-primary-fuerte">{classesLeft}</p>

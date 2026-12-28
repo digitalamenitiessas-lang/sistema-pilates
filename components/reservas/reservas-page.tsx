@@ -663,6 +663,7 @@ export function ReservasPage() {
   const { refresh, canWrite, can } = useData()
   const {
     reservations: RESERVATIONS,
+    reservasDesde,
     students: STUDENTS,
     disciplines,
     occurrences,
@@ -870,6 +871,9 @@ export function ReservasPage() {
         </div>
         <span className="ml-auto text-muted-foreground">
           Mostrando <strong className="text-foreground">{filtered.length}</strong> registros
+          {/* Las viejas llegan después que el resto (0,5 s). Si esto queda
+              puesto es que no llegaron, y los totales no son de siempre. */}
+          {reservasDesde && ` desde el ${fechaCorta(reservasDesde)}`}
         </span>
       </div>
 

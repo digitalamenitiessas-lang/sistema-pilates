@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
-import { fetchStudioData, type StudioData } from './api'
+import { corteDeReservas, fetchReservasAnteriores, fetchStudioData, type StudioData } from './api'
+import type { Reservation } from './types'
 import type { Profile, Role } from './types'
 
 interface DataContextValue {
@@ -45,6 +46,20 @@ const DataContext = createContext<DataContextValue | null>(null)
  * pedirle el estudio entero a la base cada vez.
  */
 const ESPERA_ENTRE_REFRESCOS_MS = 60_000
+
+/**
+ * El paquete con el historial pegado atrás, que ya viene en ese orden. Saca
+ * primero lo de antes del corte, porque puede traer pegado el anterior: si
+ * no, corregir una reserva vieja no se vería hasta volver a entrar.
+ */
+function conAnteriores(data: StudioData, corte: string, anteriores: Reservation[] | null): StudioData {
+  if (!anteriores) return data
+  return {
+    ...data,
+    reservations: [...data.reservations.filter((r) => r.date >= corte), ...anteriores],
+    reservasDesde: null,
+  }
+}
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
@@ -94,11 +109,38 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
    */
   const refrescoDeFondo = useRef(false)
 
+  /**
+   * Las reservas de antes del corte, que llegan aparte. Se guardan acá para
+   * que un refresco no vacíe el historial mientras las vuelve a pedir.
+   *
+   * El corte queda fijo mientras dure la sesión: si se moviera solo a la
+   * medianoche, las guardadas llegarían hasta el corte de ayer y las nuevas
+   * arrancarían en el de hoy, con un día en el medio que no está en ninguna.
+   */
+  const corte = useRef<string | null>(null)
+  const anteriores = useRef<Reservation[] | null>(null)
+  const pedido = useRef(0)
+
   const refresh = useCallback(async () => {
+    const este = ++pedido.current
+    const desde = (corte.current ??= corteDeReservas())
+    // Sale junto con el resto y nadie la espera: son las que más pesan, las
+    // que crecen todos los meses y las que casi nunca se miran.
+    const viejas = fetchReservasAnteriores(desde).catch(() => null)
     try {
       setDataError(null)
-      const bundle = await fetchStudioData()
-      setData(bundle)
+      const bundle = await fetchStudioData(desde)
+      setData(conAnteriores(bundle, desde, anteriores.current))
+      void viejas.then((v) => {
+        // Si no llegaron, `reservasDesde` queda puesto y las pantallas dicen
+        // desde cuándo muestran; el refresco siguiente las vuelve a pedir.
+        if (!v || este !== pedido.current) return
+        const iguales = JSON.stringify(v) === JSON.stringify(anteriores.current)
+        anteriores.current = v
+        // Casi siempre vuelven iguales, y sin este corte cada guardado
+        // dibujaría todo dos veces.
+        if (!iguales) setData((d) => d && conAnteriores(d, desde, v))
+      })
     } catch (err) {
       setDataError(err instanceof Error ? err.message : 'Error al cargar los datos')
     } finally {
@@ -116,6 +158,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [session])
 
   useEffect(() => {
+    // Lo guardado es de quien estaba antes: otra persona en la misma
+    // computadora no puede heredar su historial.
+    corte.current = null
+    anteriores.current = null
+    pedido.current += 1
     if (!userId) {
       setData(null)
       setProfile(null)
