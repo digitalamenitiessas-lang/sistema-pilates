@@ -53,6 +53,9 @@ export const FALTA = 'Para usar Productos falta correr la migración 0090.'
 /** Se intentó vender por letra y la base no tiene la 0092. */
 export const FALTA_0092 = 'Para vender por letra falta correr la migración 0092.'
 
+/** Se mandó un descuento y la base no tiene la 0100. */
+const FALTA_0100 = 'Para hacer un descuento falta correr la migración 0100.'
+
 /**
  * Se mandó algo de la 0092 (la regla, las letras, el dato) y la base no
  * tiene la función que lo recibe: no corrió, o se volvió atrás. No es "falta
@@ -197,6 +200,8 @@ function mapVenta(v: Record<string, unknown>): VentaProducto {
     pctEstudio: Number(v.pct_estudio),
     precioBase: v.precio_base != null ? Number(v.precio_base) : Number(v.precio_unitario),
     comisionSobre: v.comision_sobre === 'efectivo' ? 'efectivo' : 'cobrado',
+    precioLista: Number(v.precio_lista ?? v.precio_unitario),
+    descuentoPct: Number(v.descuento_pct ?? 0),
     parteEstudio: Number(v.parte_estudio),
     parteProveedor: Number(v.parte_proveedor),
     method: String(v.method),
@@ -409,6 +414,16 @@ function errorDeAccion(
   return errorDeLaBase(error, sino)
 }
 
+/**
+ * Si la base acepta descuentos (0100). Mientras no corra, la hoja de venta
+ * no ofrece el campo. Sólo la columna que falta cuenta como "no": un corte
+ * de señal no tiene que esconderlo.
+ */
+export async function hayDescuentos(): Promise<boolean> {
+  const { error } = await supabase.from('ventas_productos_estado').select('descuento_pct').limit(1)
+  return error?.code !== '42703'
+}
+
 export async function venderProducto(input: {
   productoId: string
   cantidad: number
@@ -432,6 +447,11 @@ export async function venderProducto(input: {
    * PostgREST no encuentre la función y no vende ni el difusor.
    */
   letra?: string | null
+  /**
+   * El % de descuento, si hay (0100). Viaja el porcentaje y no el monto:
+   * lo cobrado lo calcula la base. Va sólo si viene, como la letra.
+   */
+  descuento?: number
 }): Promise<VentaRegistrada> {
   const { data, error } = await supabase.rpc('vender_producto', {
     p_producto: input.productoId,
@@ -444,8 +464,10 @@ export async function venderProducto(input: {
     p_idem: input.idem,
     p_precio_esperado: input.precioEsperado,
     ...(input.letra ? { p_letra: input.letra } : {}),
+    ...(input.descuento ? { p_descuento: input.descuento } : {}),
   })
   if (error) {
+    if (input.descuento && error.code === 'PGRST202') throw new Error(FALTA_0100)
     // Con letra y sin la función de 10 parámetros: falta la 0092, no la 0090.
     if (input.letra && error.code === 'PGRST202') throw new Error(FALTA_0092)
     throw errorDeAccion(error, 'No se pudo registrar la venta', VENTA_SIN_RESPUESTA)
@@ -470,6 +492,8 @@ export async function venderProducto(input: {
     datoNombre: texto(f.dato_nombre),
     precioBase: f.precio_base === null || f.precio_base === undefined ? null : Number(f.precio_base),
     comisionSobre: f.comision_sobre === 'efectivo' || f.comision_sobre === 'cobrado' ? f.comision_sobre : null,
+    precioLista: f.precio_lista === null || f.precio_lista === undefined ? null : Number(f.precio_lista),
+    descuentoPct: Number(f.descuento_pct ?? 0),
   }
 }
 

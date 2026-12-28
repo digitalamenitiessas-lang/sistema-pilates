@@ -64,7 +64,7 @@ import type {
   VentaProducto,
 } from '@/lib/types'
 import { mediosParaCobrar } from '@/components/pagos/pagos-page'
-import { detalleVenta, fechaCorta, fechaLarga, momento, ordenarLetras, plata, textoBase } from './comun'
+import { detalleVenta, fechaCorta, fechaLarga, momento, ordenarLetras, plata, porcentaje, textoBase } from './comun'
 import { VenderModal } from './vender-modal'
 import { AnularVentaModal } from './anular-venta-modal'
 import { RendirModal } from './rendir-modal'
@@ -714,6 +714,8 @@ export function ProductosPage() {
                           </p>
                           <p className="text-[11px] text-muted-foreground">
                             {momento(v.paidAt)} · {v.medio}
+                            {v.descuentoPct > 0 &&
+                              ` · ${porcentaje(v.descuentoPct)} de descuento sobre ${plata(v.precioLista)}`}
                             {v.compradorNombre && ` · ${v.compradorNombre}`}
                             {v.vendidoPorNombre && ` · vendió ${v.vendidoPorNombre}`}
                           </p>
@@ -862,7 +864,9 @@ export function ProductosPage() {
                                   {v.cantidad > 1 && ` ×${v.cantidad}`}
                                 </p>
                                 <p className="text-[11px] text-muted-foreground">
-                                  V-{v.numero} · cobrado {plata(v.monto)} en {v.medio} · {textoBase(v)}
+                                  V-{v.numero} · cobrado {plata(v.monto)} en {v.medio}
+                                  {v.descuentoPct > 0 && ` con ${porcentaje(v.descuentoPct)} de descuento`} ·{' '}
+                                  {textoBase(v)}
                                   {v.cantidad > 1 && v.comisionSobre === 'efectivo' && ` ×${v.cantidad}`}
                                 </p>
                               </div>

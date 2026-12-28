@@ -3471,6 +3471,29 @@ contra 0,3. Y el sistema real en el navegador contra esa base: una reserva
 vieja que cambia se ve al refrescar, la falla se anuncia, otra persona en la
 misma pestaña no hereda nada, y cancelar una clase se refleja.
 
+### 🟡 El descuento a mano en los productos (28/12) — `0100` **escrita, sin correr**
+
+Lo pidió el estudio: poder hacer un 20% al vender un producto, "a mano". En
+la hoja de venta hay un campo **Descuento (opcional)** con el porcentaje.
+
+- **Sale entero de la parte del estudio** (lo definió Matías). Al proveedor se
+  le rinde lo mismo: la base de la fórmula de la `0092` es el precio de lista y
+  el descuento se aplica después. $30.000 en efectivo con 20%: se cobran
+  $24.000, proveedor $21.000, estudio $3.000. Vale también para un proveedor
+  "sobre lo cobrado".
+- **El tope sale solo**: lo cobrado no puede ser menos que lo del proveedor (en
+  efectivo y al 30%, hasta 30%). La pantalla avisa y la base corta.
+- El precio lo sigue poniendo la base: viaja el porcentaje, nunca el monto. Al
+  peso para arriba, para que el máximo anunciado siempre entre.
+- Queda en la venta (`precio_lista`, `descuento_pct`) y se ve en Ventas, Rendir,
+  la ficha y el reporte. Descuenta quien vende.
+- Da igual el orden con el deploy: sin la `0100` el campo no aparece.
+
+**Verificado** en local: 29 comprobaciones (`casafe-harness/prueba-0100.sql`),
+con ventas hechas antes de la migración; las de la 0095 a la 0099 siguen igual;
+40.000 precios al azar dan lo mismo en la pantalla y en la base. Y el sistema
+real como recepción, antes y después de correrla.
+
 ### ⏸️ Etapa 4 — Mostrador *(cuando el estudio opere con el sistema)*
 - [ ] Inventario y venta de productos (POS) con stock. *(La consignación —sin variantes ni inventario físico— es la `0090`.)*
 - [ ] Metas de venta con tablero.

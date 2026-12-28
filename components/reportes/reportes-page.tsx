@@ -160,6 +160,7 @@ const REPORTES: Array<Reporte<any>> = [
       { titulo: 'Cant.', valor: (f) => f.cantidad, numero: true, alinearDerecha: true, render: (f) => String(f.cantidad) },
       { titulo: 'Medio', valor: (f) => f.medio },
       { titulo: 'Cliente', valor: (f) => f.cliente },
+      { titulo: 'Desc. %', valor: (f) => f.descuento, numero: true, alinearDerecha: true, render: (f) => (f.descuento ? `${String(f.descuento).replace('.', ',')}%` : '') },
       { titulo: 'Cobrado', valor: (f) => f.cobrado, numero: true, alinearDerecha: true, render: (f) => plata(f.cobrado) },
       { titulo: 'Estudio', valor: (f) => f.estudio, numero: true, alinearDerecha: true, render: (f) => plata(f.estudio) },
       { titulo: 'Proveedor $', valor: (f) => f.proveedorMonto, numero: true, alinearDerecha: true, render: (f) => plata(f.proveedorMonto) },

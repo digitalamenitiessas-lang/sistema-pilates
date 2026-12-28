@@ -39,12 +39,37 @@ export function ordenarLetras(ls: string[]): string[] {
 }
 
 /** Sobre qué se calculó la parte del estudio de una venta, en palabras. */
-export function textoBase(v: Pick<VentaProducto, 'comisionSobre' | 'precioBase' | 'pctEstudio'>): string {
+export function textoBase(
+  v: Pick<VentaProducto, 'comisionSobre' | 'precioBase' | 'pctEstudio' | 'descuentoPct'>
+): string {
   const prov = Math.round((100 - v.pctEstudio) * 100) / 100
-  return v.comisionSobre === 'efectivo'
-    ? `${prov}% de ${plata(v.precioBase)} en efectivo`
-    : `${prov}% de lo cobrado`
+  if (v.comisionSobre === 'efectivo') return `${prov}% de ${plata(v.precioBase)} en efectivo`
+  // El descuento lo pone el estudio: el proveedor va sobre el precio entero.
+  return v.descuentoPct > 0 ? `${prov}% del precio sin descuento` : `${prov}% de lo cobrado`
 }
+
+/**
+ * El % que se escribe a mano: "20", "12,5", "20 %". Vacío es sin descuento
+ * (0) y lo que no se entiende es null, para no cobrar otra cosa de la que
+ * se quiso poner.
+ */
+export function leerDescuento(texto: string): number | null {
+  const t = texto.replace(/[\s%]/g, '')
+  if (t === '') return 0
+  return /^\d{1,2}([.,]\d{1,2})?$/.test(t) ? Number(t.replace(',', '.')) : null
+}
+
+/**
+ * El precio con el descuento: la misma cuenta que la base (0100), al peso
+ * para arriba. En enteros, porque con decimales 0,1 + 0,2 no da 0,3 y un
+ * peso de diferencia acá es un cobro distinto del que se mostró.
+ */
+export function conDescuento(precio: number, pct: number): number {
+  if (pct <= 0) return precio
+  return Math.ceil((Math.round(precio * 100) * (10000 - Math.round(pct * 100))) / 1_000_000)
+}
+
+export const porcentaje = (n: number) => `${String(n).replace('.', ',')}%`
 
 /** El `T00:00` evita que un ISO suelto se lea como UTC y muestre el día anterior. */
 export const fechaCorta = (iso: string) =>

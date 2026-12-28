@@ -13,6 +13,10 @@
  * admin cambió la lista desde otro lado, la base corta en vez de
  * registrar un monto distinto del que se le cobró a quien compra.
  *
+ * El descuento (0100) se escribe a mano en cada venta y sale entero de la
+ * parte del estudio: al proveedor se le rinde lo mismo que sin descuento.
+ * Por eso tiene un tope, que es lo que hay que darle al proveedor.
+ *
  * El dato (aroma, código: el nombre lo pone el producto) es obligatorio
  * en la pantalla y en la base. Es texto libre, pero arriba están las
  * sugerencias, y un toque las copia tal cual: así "Lavanda", "lavanda" y
@@ -25,7 +29,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Check, Loader2, Minus, Plus, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useData, useStudio } from '@/lib/data-context'
-import { buscarCodigoVendido, fetchAromas, nuevaLlave, venderProducto } from '@/lib/inventario-api'
+import { buscarCodigoVendido, fetchAromas, hayDescuentos, nuevaLlave, venderProducto } from '@/lib/inventario-api'
 import type { Producto, Proveedor, VentaRegistrada } from '@/lib/types'
 import { iconoDeMedio, mediosParaCobrar } from '@/components/pagos/pagos-page'
 import {
@@ -33,11 +37,14 @@ import {
   BotonSecundario,
   Chips,
   Hoja,
+  conDescuento,
   fechaCorta,
   inputClass,
   labelClass,
+  leerDescuento,
   ordenarLetras,
   plata,
+  porcentaje,
   reparto,
 } from './comun'
 
@@ -110,6 +117,8 @@ export function VenderModal({
   const [studentId, setStudentId] = useState<string | null>(null)
   const [nombreLibre, setNombreLibre] = useState('')
   const [notas, setNotas] = useState('')
+  const [descuento, setDescuento] = useState('')
+  const [aceptaDescuento, setAceptaDescuento] = useState(false)
   // La llave de ESTE intento: un reintento la repite (también si se cerró
   // la hoja y se volvió a abrir) y la base devuelve la venta ya hecha;
   // "Otra venta" arma una nueva.
@@ -146,7 +155,10 @@ export function VenderModal({
   const method = (elegido ?? unico) && medios.some((m) => m.code === (elegido ?? unico)) ? (elegido ?? unico) : null
   const precio = method ? precioEn(method) : undefined
   const cant = porLetra ? 1 : cantidad
-  const total = precio !== undefined ? precio * cant : null
+  // null = lo que se escribió no es un porcentaje.
+  const pct = aceptaDescuento ? leerDescuento(descuento) : 0
+  const sinDescuento = precio !== undefined ? precio * cant : null
+  const total = precio !== undefined ? conDescuento(precio, pct ?? 0) * cant : null
 
   // La base del reparto: lo cobrado, o el precio de efectivo de la misma
   // pieza si el proveedor calcula sobre el efectivo (0092).
@@ -156,7 +168,12 @@ export function VenderModal({
   const faltaEfectivo = sobreEfectivo && precio !== undefined && precioEfectivo === undefined
   const vista =
     total !== null && proveedor && base !== undefined ? reparto(total, base * cant, proveedor.pctEstudio) : null
-  const masQueLoCobrado = vista !== null && vista.proveedor > (total ?? 0) + 0.001
+  // Dos motivos distintos para no llegar a lo del proveedor: el precio de
+  // ese medio (lo arregla quien administra) o el descuento (se baja acá).
+  const masQueLoCobrado = vista !== null && vista.proveedor > (sinDescuento ?? 0) + 0.001
+  const descuentoDeMas = vista !== null && !masQueLoCobrado && vista.proveedor > (total ?? 0) + 0.001
+  const descuentoMaximo =
+    vista !== null && sinDescuento ? Math.floor(((sinDescuento - vista.proveedor) * 100) / sinDescuento + 1e-9) : null
 
   useEffect(() => {
     let vivo = true
@@ -167,6 +184,14 @@ export function VenderModal({
       vivo = false
     }
   }, [producto])
+
+  useEffect(() => {
+    let vivo = true
+    hayDescuentos().then((si) => vivo && setAceptaDescuento(si))
+    return () => {
+      vivo = false
+    }
+  }, [])
 
   // Si al volver a leer quedó menos stock que la cantidad elegida, se baja.
   useEffect(() => {
@@ -210,7 +235,8 @@ export function VenderModal({
   if (!aroma.trim()) faltan.push(`completar «${dato}»`)
   if (!method) faltan.push('elegir el medio de pago')
   if (comprador === 'ficha' && !studentId) faltan.push('elegir la ficha del cliente')
-  const bloqueada = faltaEfectivo || masQueLoCobrado
+  if (pct === null) faltan.push('corregir el descuento')
+  const bloqueada = faltaEfectivo || masQueLoCobrado || descuentoDeMas
 
   const cobrar = async () => {
     if (faltan.length > 0 || bloqueada || !method || precio === undefined) return
@@ -229,6 +255,7 @@ export function VenderModal({
         // El que se ve en el botón: si la lista cambió, la base corta.
         precioEsperado: precio,
         letra: porLetra ? letra : null,
+        descuento: pct ?? 0,
       })
       // Confirmada (nueva o la del intento anterior): la llave ya se usó.
       if (llavesPendientes.get(producto.id) === idem) llavesPendientes.delete(producto.id)
@@ -256,6 +283,9 @@ export function VenderModal({
     setRepetido(null)
     setBusqueda('')
     setNotas('')
+    // A diferencia de quién compra, el descuento no queda: uno olvidado le
+    // descontaría a la persona siguiente.
+    setDescuento('')
     setError(null)
   }
 
@@ -291,6 +321,10 @@ export function VenderModal({
       if (hecha.cantidad !== cant) {
         diferencias.push({ quedo: `${hecha.cantidad} u.`, ahora: `${cant} u.` })
       }
+      if (hecha.descuentoPct !== (pct ?? 0)) {
+        const enPalabras = (n: number) => (n > 0 ? `${porcentaje(n)} de descuento` : 'sin descuento')
+        diferencias.push({ quedo: enPalabras(hecha.descuentoPct), ahora: enPalabras(pct ?? 0) })
+      }
     }
     return (
       <Hoja
@@ -310,7 +344,11 @@ export function VenderModal({
           </p>
           <p className="text-xs text-exito-fuerte">
             {hecha.cantidad} × {producto.nombre}
-            {pieza && `, ${pieza}`} a {plata(hecha.precioUnitario)}. La plata entra en{' '}
+            {pieza && `, ${pieza}`} a {plata(hecha.precioUnitario)}
+            {hecha.descuentoPct > 0 &&
+              hecha.precioLista !== null &&
+              ` (${porcentaje(hecha.descuentoPct)} de descuento sobre ${plata(hecha.precioLista)})`}
+            . La plata entra en{' '}
             <span className="font-semibold">{hecha.cuenta}</span>.
           </p>
           <p className="text-xs text-exito-fuerte">
@@ -373,7 +411,9 @@ export function VenderModal({
           ? null
           : faltan.length > 0
             ? `Para cobrar falta ${enLista(faltan)}.`
-            : bloqueada
+            : descuentoDeMas
+              ? 'Bajá el descuento para poder cobrar.'
+              : bloqueada
               ? 'No se puede cobrar hasta que quien administra revise los precios (ver arriba).'
               : null
       }
@@ -534,6 +574,43 @@ export function VenderModal({
         )}
       </div>
 
+      {/* Descuento */}
+      {aceptaDescuento && (
+        <div>
+          <label className={labelClass} htmlFor="descuento-venta">
+            Descuento (opcional)
+          </label>
+          <div className="relative w-32">
+            <input
+              id="descuento-venta"
+              value={descuento}
+              onChange={(e) => setDescuento(e.target.value)}
+              inputMode="decimal"
+              maxLength={6}
+              placeholder="0"
+              autoComplete="off"
+              className={cn(inputClass, 'pr-8')}
+            />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
+          </div>
+          {pct === null ? (
+            <p className="text-[11px] text-aviso-fuerte mt-1">Poné un número entre 0 y 99. Ej.: 20</p>
+          ) : descuentoDeMas ? (
+            <p className="text-[11px] text-aviso-fuerte mt-1">
+              {descuentoMaximo
+                ? `Hasta ${descuentoMaximo}%: con más, lo cobrado no alcanza para pagarle al proveedor.`
+                : 'Acá no hay lugar para un descuento: todo lo cobrado es del proveedor.'}
+            </p>
+          ) : (
+            pct > 0 && (
+              <p className="text-[11px] text-muted-foreground mt-1">
+                Sale de la parte del estudio: el proveedor cobra lo mismo de siempre.
+              </p>
+            )
+          )}
+        </div>
+      )}
+
       {/* Comprador */}
       <div>
         <label className={labelClass}>Quién compra (opcional)</label>
@@ -642,13 +719,14 @@ export function VenderModal({
         <div className="rounded-xl bg-muted/50 px-3.5 py-3 text-xs text-muted-foreground space-y-0.5">
           <p>
             {cant} × {plata(precio!)}
-            {porLetra && letra && ` (letra ${letra})`} ={' '}
+            {porLetra && letra && ` (letra ${letra})`}
+            {!!pct && ` − ${porcentaje(pct)}`} ={' '}
             <span className="font-bold text-foreground">{plata(total)}</span>
           </p>
-          {vista && proveedor && !masQueLoCobrado && (
+          {vista && proveedor && !masQueLoCobrado && !descuentoDeMas && (
             <p>
               Para el estudio {plata(vista.estudio)} · para {proveedor.nombre} {plata(vista.proveedor)} ({pctProv}%{' '}
-              {sobreEfectivo ? 'del precio de efectivo' : 'de lo cobrado'})
+              {sobreEfectivo ? 'del precio de efectivo' : pct ? 'del precio sin descuento' : 'de lo cobrado'})
             </p>
           )}
           <p>El precio sale de la lista; no se aplica el recargo ni el descuento del medio.</p>

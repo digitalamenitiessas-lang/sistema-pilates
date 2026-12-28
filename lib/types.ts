@@ -947,6 +947,10 @@ export interface VentaProducto {
   pctEstudio: number
   /** El precio unitario sobre el que se calculó el reparto (lo cobrado antes de la 0092) */
   precioBase: number
+  /** El precio unitario antes del descuento (0100); sin descuento, el mismo que se cobró */
+  precioLista: number
+  /** El % que escribió quien vendió (0100). Sale de la parte del estudio. 0 = sin descuento */
+  descuentoPct: number
   comisionSobre: ComisionSobre
   parteEstudio: number
   parteProveedor: number
@@ -1023,6 +1027,9 @@ export interface VentaRegistrada {
   datoNombre: string | null
   precioBase: number | null
   comisionSobre: ComisionSobre | null
+  /** El precio unitario sin el descuento, y el descuento (0100); sin la 0100, null y 0 */
+  precioLista: number | null
+  descuentoPct: number
 }
 
 export interface VentaAnulada {

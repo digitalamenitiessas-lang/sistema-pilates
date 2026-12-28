@@ -220,6 +220,8 @@ export interface FilaVentaProducto {
   cantidad: number
   medio: string
   cliente: string
+  /** El % que se le hizo a quien compró (0100); 0 = sin descuento */
+  descuento: number
   cobrado: number
   estudio: number
   proveedorMonto: number
@@ -255,6 +257,7 @@ export async function reporteVentasProductos(r: Rango): Promise<FilaVentaProduct
     cantidad: v.cantidad,
     medio: v.medio,
     cliente: v.compradorNombre,
+    descuento: v.descuentoPct,
     cobrado: v.monto,
     estudio: v.parteEstudio,
     proveedorMonto: v.parteProveedor,
@@ -264,7 +267,7 @@ export async function reporteVentasProductos(r: Rango): Promise<FilaVentaProduct
         ? `${Math.round((100 - v.pctEstudio) * 100) / 100}% de $${Math.round(v.precioBase).toLocaleString('es-AR')} en efectivo${
             v.cantidad > 1 ? ` ×${v.cantidad}` : ''
           }`
-        : `${Math.round((100 - v.pctEstudio) * 100) / 100}% de lo cobrado`,
+        : `${Math.round((100 - v.pctEstudio) * 100) / 100}% ${v.descuentoPct > 0 ? 'del precio sin descuento' : 'de lo cobrado'}`,
     estado: ESTADO_VENTA[v.estado] ?? v.estado,
     anulada: v.status === 'anulado',
   }))

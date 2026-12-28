@@ -13,7 +13,7 @@ import { ShoppingBag } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { FALTA, fetchVentasDeCliente } from '@/lib/inventario-api'
 import type { VentaProducto } from '@/lib/types'
-import { detalleVenta, momento, plata } from './comun'
+import { detalleVenta, momento, plata, porcentaje } from './comun'
 
 /**
  * Si una ficha ya descubrió que la 0090 no corrió, las siguientes no lo
@@ -73,6 +73,7 @@ export function ComprasDeCliente({ studentId }: { studentId: string }) {
                 </p>
                 <p className="text-xs text-muted-foreground">
                   {momento(v.paidAt)} · {v.medio} · V-{v.numero}
+                  {v.descuentoPct > 0 && ` · ${porcentaje(v.descuentoPct)} de descuento`}
                 </p>
               </div>
               <div className="text-right shrink-0">
